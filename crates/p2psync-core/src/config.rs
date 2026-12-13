@@ -16,9 +16,9 @@ pub const DEFAULT_SERVER_PORT: u16 = 4001;
 
 /// Built-in default coordinator/relay VPS endpoints (`"host:port"` or Multiaddr).
 ///
-/// Operators distributing pre-configured binaries can populate this slice
-/// (e.g. `&["sync.example.com:4001"]`) or set `P2PSYNC_DEFAULT_SERVER` at build time.
-pub const DEFAULT_COORDINATOR_SERVERS: &[&str] = &[];
+/// Pre-configured to `sync.hotrogiaiphapso.info:4001` for zero-config WAN sync out of the box;
+/// can be overridden at build time via `P2PSYNC_DEFAULT_SERVER` or at runtime via `p2psync config set-server`.
+pub const DEFAULT_COORDINATOR_SERVERS: &[&str] = &["sync.hotrogiaiphapso.info:4001"];
 
 /// Persistent client configuration stored at `<data_dir>/config.json`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

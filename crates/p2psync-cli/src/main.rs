@@ -684,11 +684,16 @@ async fn main() -> Result<()> {
                 }
             }
 
-            // Connect to WAN coordinator server(s) immediately on startup
+            // Connect to WAN coordinator server(s) immediately on startup (non-blocking 6s cap for offline LANs)
             let mut server_peer_ids = Vec::new();
             for srv in &active_servers {
-                match client.register_and_discover_wan(&p2p, srv, true).await {
-                    Ok((srv_pid, found)) => {
+                match tokio::time::timeout(
+                    Duration::from_secs(6),
+                    client.register_and_discover_wan(&p2p, srv, true),
+                )
+                .await
+                {
+                    Ok(Ok((srv_pid, found))) => {
                         server_peer_ids.push(srv_pid);
                         println!(
                             "Registered with WAN server {} (Relay active, {} matching peer(s) online)",
@@ -696,7 +701,12 @@ async fn main() -> Result<()> {
                             found.len()
                         );
                     }
-                    Err(e) => eprintln!("Warning: failed to reach WAN server {}: {}", srv, e),
+                    Ok(Err(e)) => {
+                        eprintln!("Note: WAN server {} not reachable right now ({}); LAN mDNS remains active.", srv, e);
+                    }
+                    Err(_) => {
+                        eprintln!("Note: WAN server {} connection timed out; continuing in LAN mDNS mode (will retry).", srv);
+                    }
                 }
             }
 
@@ -728,16 +738,7 @@ async fn main() -> Result<()> {
                             }
                         }
 
-                        // 1. WAN discovery & relayed/direct sync via configured p2psync-server(s)
-                        for srv in &active_servers {
-                            if let Ok(reports) = client.sync_via_coordinator(&p2p, srv, None).await {
-                                for rep in reports {
-                                    log_daemon_sync_if_active(&rep);
-                                }
-                            }
-                        }
-
-                        // 2. LAN mDNS / direct peers sync (skipping coordinator server PeerIds)
+                        // 1. LAN mDNS / direct peers sync first (instant on local Wi-Fi/Ethernet)
                         for peer_info in p2p.list_peers() {
                             let Ok(pid) = peer_info.peer_id.parse() else {
                                 continue;
@@ -759,6 +760,25 @@ async fn main() -> Result<()> {
                             }
                             if let Ok(rep) = client.sync_with_peer(&p2p, pid, None).await {
                                 log_daemon_sync_if_active(&rep);
+                            }
+                        }
+
+                        // 2. WAN discovery & relayed/direct sync via configured p2psync-server(s)
+                        for srv in &active_servers {
+                            if let Ok(Ok((srv_pid, _))) = tokio::time::timeout(
+                                Duration::from_secs(8),
+                                client.register_and_discover_wan(&p2p, srv, true),
+                            )
+                            .await
+                            {
+                                if !server_peer_ids.contains(&srv_pid) {
+                                    server_peer_ids.push(srv_pid);
+                                }
+                                if let Ok(reports) = client.sync_via_coordinator(&p2p, srv, None).await {
+                                    for rep in reports {
+                                        log_daemon_sync_if_active(&rep);
+                                    }
+                                }
                             }
                         }
                     }

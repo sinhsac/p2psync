@@ -80,35 +80,23 @@ cargo build --release -p p2psync-cli -p p2psync-server
 
 ---
 
-## Quick Start: Sync Across the Internet (WAN) in 3 Steps
+## Quick Start: Sync Across LAN or the Internet (WAN) Out of the Box
 
-### Step 1 — Run `p2psync-server` on Your VPS (One-Time Setup)
+Official builds come pre-configured with the public zero-knowledge coordinator & relay endpoint **`sync.hotrogiaiphapso.info:4001`** (plus automatic **mDNS** on local Wi-Fi/LAN) — so end users need **zero server setup or port forwarding**:
 
-Open port `4001` (TCP & UDP) on your VPS and run:
-
-```bash
-./p2psync-server --port 4001
-```
-
-### Step 2 — On Machine A (e.g. Linux)
+### Step 1 — On Machine A (e.g. Linux / macOS)
 
 ```bash
-# Point to your VPS IP:PORT once (no PeerId needed!)
-p2psync config set-server 203.0.113.10:4001
-
 # Create a shared folder (prints a Folder ID UUID, e.g. 550e8400-...)
 p2psync --device-name linux-pc folder add docs ~/SharedDocs
 
-# Start continuous background sync
+# Start continuous background sync (LAN mDNS + WAN via sync.hotrogiaiphapso.info:4001)
 p2psync --device-name linux-pc daemon --auto-trust
 ```
 
-### Step 3 — On Machine B (e.g. Windows anywhere on WAN / 4G / Home Wi-Fi)
+### Step 2 — On Machine B (e.g. Windows anywhere on LAN, WAN, or 4G)
 
 ```powershell
-# Point to the same VPS IP:PORT
-.\p2psync.exe config set-server 203.0.113.10:4001
-
 # Join the Folder ID created on Machine A
 .\p2psync.exe --device-name win-pc folder join <FOLDER_ID> docs D:\SharedDocs
 
@@ -116,7 +104,17 @@ p2psync --device-name linux-pc daemon --auto-trust
 .\p2psync.exe --device-name win-pc daemon --auto-trust
 ```
 
-Both machines automatically discover each other via `203.0.113.10:4001` and synchronize bidirectionally—even if both are behind strict NAT/CGNAT! *(On the same local Wi-Fi/LAN, `p2psync daemon` also works with zero server at all via mDNS).*
+### Optional — Self-Host Your Own Private `p2psync-server` VPS
+
+To run your own private coordinator/relay instead of the built-in default, open TCP & UDP port `4001` on your VPS:
+
+```bash
+# On your VPS:
+./p2psync-server --port 4001
+
+# On each client (or `p2psync config clear-server` to revert to sync.hotrogiaiphapso.info:4001):
+p2psync config set-server your-vps.example.com:4001
+```
 
 ---
 

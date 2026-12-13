@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>P2PSync — End-User &amp; Self-Hosting Guide for Decentralized P2P Folder Sync</title>
-  <meta name="description" content="Complete end-user and VPS self-hosting guide for P2PSync (v0.2.0): decentralized, end-to-end encrypted P2P folder synchronization across Windows, Linux, and macOS with zero-config LAN mDNS, zero-PeerId WAN discovery via p2psync-server, FastCDC chunking, BLAKE3 verification, and Vector Clock conflict safety." />
+  <meta name="description" content="Complete end-user and VPS self-hosting guide for P2PSync (v0.2.1): end-to-end encrypted peer-to-peer folder synchronization across Windows, Linux, and macOS in Rust with libp2p QUIC, FastCDC deduplication, BLAKE3 verification, LAN mDNS, and built-in WAN NAT traversal via sync.hotrogiaiphapso.info:4001." />
   <meta name="author" content="Sac (sinhsac)" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#0F766E" />
@@ -12,23 +12,22 @@
   <link rel="alternate" hreflang="vi" href="https://sinhsac.github.io/p2psync/" />
   <link rel="alternate" hreflang="en" href="https://sinhsac.github.io/p2psync/en.html" />
   <link rel="alternate" hreflang="x-default" href="https://sinhsac.github.io/p2psync/" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F766E'/%3E%3Cpath d='M20 24h18l-5-5m5 5-5 5M44 40H26l5-5m-5 5 5 5' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F766E'/%3E%3Cpath d='M18 24h22l-5-5m5 5-5 5M46 40H24l5-5m-5 5 5 5' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
 
   <!-- Open Graph / Social Preview -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="sinhsac.github.io" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:locale:alternate" content="vi_VN" />
-  <meta property="og:title" content="P2PSync — Decentralized Encrypted P2P Folder Synchronization" />
-  <meta property="og:description" content="Sync folders directly across Windows, Linux, and macOS with zero cloud storage: automatic LAN mDNS, zero-PeerId WAN NAT traversal via p2psync-server, FastCDC deduplication, and BLAKE3 integrity." />
+  <meta property="og:title" content="P2PSync — Decentralized Encrypted P2P Folder Synchronization Guide" />
+  <meta property="og:description" content="Sync folders directly across Windows, Linux, and macOS with zero cloud storage: libp2p QUIC + Noise, FastCDC sub-file deduplication, BLAKE3 integrity, LAN mDNS, and zero-PeerId WAN discovery." />
   <meta property="og:url" content="https://sinhsac.github.io/p2psync/en.html" />
   <meta property="og:image" content="https://opengraph.githubassets.com/1/sinhsac/p2psync" />
-  <meta property="og:image:alt" content="P2PSync — Decentralized Encrypted P2P Folder Synchronization" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="P2PSync — Decentralized Encrypted P2P Folder Sync in Rust" />
-  <meta name="twitter:description" content="Complete user &amp; VPS guide for P2PSync on Windows, Linux, and macOS: libp2p QUIC, FastCDC, BLAKE3, Vector Clocks, and zero-config WAN discovery." />
+  <meta name="twitter:title" content="P2PSync — Decentralized Encrypted P2P Folder Synchronization" />
+  <meta name="twitter:description" content="End-to-end encrypted P2P folder sync in Rust with FastCDC, BLAKE3, Vector Clocks, LAN mDNS, and zero-config WAN relay." />
   <meta name="twitter:image" content="https://opengraph.githubassets.com/1/sinhsac/p2psync" />
 
   <!-- Structured Data (JSON-LD) -->
@@ -40,14 +39,14 @@
         "@type": "SoftwareApplication",
         "name": "P2PSync",
         "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Windows 10/11 (x64, ARM64), Linux (x64, ARM64), macOS (Apple Silicon, Intel)",
-        "softwareVersion": "0.2.0",
+        "operatingSystem": "Windows, Linux, macOS",
+        "softwareVersion": "0.2.1",
         "inLanguage": ["en", "vi"],
         "url": "https://sinhsac.github.io/p2psync/en.html",
         "codeRepository": "https://github.com/sinhsac/p2psync",
         "downloadUrl": "https://github.com/sinhsac/p2psync/releases/latest",
         "license": "https://opensource.org/licenses/MIT",
-        "description": "Decentralized, end-to-end encrypted P2P folder synchronization engine, CLI, and lightweight WAN coordinator/relay server written in Rust.",
+        "description": "Decentralized, end-to-end encrypted P2P file and folder synchronization engine and CLI in Rust powered by libp2p (QUIC + TCP/Noise), FastCDC content-defined chunking, BLAKE3 hashing, Vector Clocks, and zero-PeerId WAN NAT traversal.",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -57,7 +56,9 @@
           "@type": "Person",
           "name": "Sac (sinhsac)",
           "url": "https://sinhsac.github.io/",
-          "sameAs": ["https://github.com/sinhsac"]
+          "sameAs": [
+            "https://github.com/sinhsac"
+          ]
         }
       },
       {
@@ -72,7 +73,7 @@
           {
             "@type": "ListItem",
             "position": 2,
-            "name": "P2PSync",
+            "name": "P2PSync (English)",
             "item": "https://sinhsac.github.io/p2psync/en.html"
           }
         ]
@@ -99,21 +100,22 @@
           <span>/</span>
           <span>p2psync</span>
         </div>
-        <h1>P2PSync — User &amp; Self-Hosting Guide</h1>
+        <h1>P2PSync — End-User &amp; Self-Hosting Guide</h1>
         <p class="doc-lead">
-          Synchronize folders <strong>directly across your Windows, Linux, and macOS devices</strong> without uploading private files to third-party cloud storage. Discovers peers automatically on <strong>local Wi-Fi / LAN via mDNS</strong>, traverses strict <strong>Internet / 4G CGNAT via <code>p2psync-server</code></strong> using only a shared <code>Folder ID</code>, and prevents silent data loss with causal <strong>Vector Clocks</strong>.
+          Synchronize folders <strong>directly across Windows, Linux, and macOS</strong> with zero third-party cloud storage. Built in <strong>Rust</strong> on <strong>libp2p (QUIC + TCP/Noise)</strong>, <strong>FastCDC</strong> content-defined chunking, and <strong>BLAKE3</strong> verification — featuring zero-server <strong>LAN mDNS</strong> discovery and one-line <strong><code>IP:PORT</code> WAN NAT traversal</strong> via <code>p2psync-server</code>.
         </p>
         <div class="doc-badges">
-          <span class="pill">v0.2.0 Release</span>
+          <span class="pill">v0.2.1 Release</span>
           <span class="pill">Windows · Linux · macOS</span>
-          <span class="pill">Rust · libp2p QUIC</span>
-          <span class="pill">Zero-Config LAN &amp; WAN</span>
+          <span class="pill">WAN: sync.hotrogiaiphapso.info</span>
+          <span class="pill">Rust + libp2p QUIC</span>
           <span class="pill">FastCDC + BLAKE3</span>
+          <span class="pill">Zero Cloud Storage</span>
           <span class="pill">MIT / Apache-2.0</span>
         </div>
         <div class="doc-hero-actions">
-          <a class="btn btn-primary" href="#downloads">Download v0.2.0 ↓</a>
-          <a class="btn" href="#quick-start">3-Step Quick Start ↓</a>
+          <a class="btn btn-primary" href="#download">Download &amp; Quick Start ↓</a>
+          <a class="btn" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">Latest Release (v0.2.1) ↗</a>
           <a class="btn" href="https://github.com/sinhsac/p2psync" target="_blank" rel="noopener">GitHub Repository ↗</a>
           <a class="btn" href="./">🇻🇳 Bản Tiếng Việt →</a>
         </div>
@@ -122,153 +124,163 @@
       <article class="doc-article" id="doc-content">
         <h2 id="why-p2psync">Why P2PSync?</h2>
         <ul>
-          <li><strong>Zero Cloud Storage &amp; Unlimited Capacity:</strong> Files stream directly between your drives over encrypted <code>libp2p</code> QUIC or TCP+Noise channels. No storage quotas and no monthly subscriptions.</li>
-          <li><strong>Zero-Config on LAN &amp; Zero-PeerId on WAN:</strong> Devices on the same Wi-Fi find each other automatically via <code>mDNS</code> (even without Internet access). Across the Internet, point devices once at a lightweight <code>p2psync-server</code> (<code>IP:PORT</code>) and they auto-discover each other by shared <code>Folder ID</code>—no router port-forwarding or 52-character <code>PeerId</code> copying needed.</li>
-          <li><strong>Sub-File Delta Transfers (FastCDC + BLAKE3):</strong> Large files are dynamically split into 16 KB – 256 KB content-defined chunks. Editing a huge file transfers only the modified chunks, and every chunk plus the reassembled file is verified with BLAKE3 before atomic rename.</li>
-          <li><strong>Conflict-Safe by Design:</strong> Causal history is tracked with per-device Vector Clocks rather than fragile wall-clock timestamps. Simultaneous offline edits keep both files (<code>&lt;name&gt;.conflict-&lt;device&gt;-&lt;date&gt;.&lt;ext&gt;</code>) so no work is ever silently overwritten.</li>
+          <li><strong>Zero Cloud Storage &amp; Unlimited Capacity:</strong> Your files transfer directly between your own devices over end-to-end encrypted QUIC / Noise streams. Sync gigabytes or terabytes limited only by your local disk.</li>
+          <li><strong>Sub-File FastCDC Deduplication:</strong> Large files are split into 16–256 KB content-defined chunks using FastCDC v2020. Editing a small section of a huge file transfers only the modified chunks, and interrupted transfers resume from the exact last verified chunk.</li>
+          <li><strong>Zero-Server LAN + Zero-PeerId WAN:</strong> On local Wi-Fi/LAN, devices discover each other automatically via <code>mDNS</code> even without Internet access. Across the Internet (4G / CGNAT / home routers), devices connect through a lightweight <code>p2psync-server</code> VPS using just <code>IP:PORT</code> — no manual 52-character <code>PeerId</code> or router port-forwarding required.</li>
+          <li><strong>Causal Vector Clocks (No Silent Overwrites):</strong> Concurrent offline edits on multiple devices never overwrite each other; both versions are preserved side-by-side (<code>.conflict-&lt;device&gt;-&lt;YYYYMMDD&gt;</code>) until you review and merge them.</li>
         </ul>
 
-        <h2 id="quick-start">Get Started in 3 Steps</h2>
-        <div class="step-grid">
-          <div class="step-card">
-            <div class="step-num">1</div>
-            <h4>Download Portable Binary</h4>
-            <p>Grab the standalone archive for Windows, Linux, or macOS. Extract and run—SQLite is bundled with zero external runtime dependencies.</p>
-          </div>
-          <div class="step-card">
-            <div class="step-num">2</div>
-            <h4>Add Folder on Device A</h4>
-            <p>Run <code>p2psync folder add</code> on your first machine. P2PSync prints a unique UUID called the <strong>Folder ID</strong>.</p>
-          </div>
-          <div class="step-card">
-            <div class="step-num">3</div>
-            <h4>Join Folder on Device B</h4>
-            <p>Run <code>p2psync folder join &lt;FOLDER_ID&gt;</code> on your second machine and start <code>p2psync daemon --auto-trust</code>. Bidirectional sync starts automatically!</p>
-          </div>
-        </div>
-
-        <h2 id="downloads">1. Download &amp; Install</h2>
-        <p>Every archive on <a href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">GitHub Releases (v0.2.0)</a> bundles both <code>p2psync</code> (client CLI &amp; daemon) and <code>p2psync-server</code> (optional VPS discovery/relay server):</p>
+        <h2 id="download">Step 1: Download Pre-Built Binaries</h2>
+        <p>
+          Every release archive on <a href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> bundles two standalone executables with zero external dependencies (SQLite is statically bundled): <strong><code>p2psync</code></strong> (for your computers) and <strong><code>p2psync-server</code></strong> (optional lightweight WAN coordinator for a VPS).
+        </p>
 
         <table>
           <thead>
             <tr>
               <th>Platform</th>
               <th>Architecture</th>
-              <th>Direct Download (v0.2.0)</th>
+              <th>Direct Download (v0.2.1)</th>
+              <th>Included Binaries</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><strong>Windows 10 / 11</strong></td>
-              <td>x86_64 (Intel / AMD 64-bit)</td>
+              <td>x86_64 (Intel / AMD)</td>
               <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-windows-x64.zip"><code>p2psync-windows-x64.zip</code></a></td>
+              <td><code>p2psync.exe</code>, <code>p2psync-server.exe</code></td>
             </tr>
             <tr>
               <td><strong>Windows ARM</strong></td>
-              <td>ARM64 (Surface / Snapdragon X)</td>
+              <td>ARM64 (Snapdragon)</td>
               <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-windows-arm64.zip"><code>p2psync-windows-arm64.zip</code></a></td>
+              <td><code>p2psync.exe</code>, <code>p2psync-server.exe</code></td>
+            </tr>
+            <tr>
+              <td><strong>macOS</strong></td>
+              <td>Apple Silicon (M1–M4)</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-macos-arm64.tar.gz"><code>p2psync-macos-arm64.tar.gz</code></a></td>
+              <td><code>p2psync</code>, <code>p2psync-server</code></td>
+            </tr>
+            <tr>
+              <td><strong>macOS</strong></td>
+              <td>Intel (x86_64)</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-macos-intel.tar.gz"><code>p2psync-macos-intel.tar.gz</code></a></td>
+              <td><code>p2psync</code>, <code>p2psync-server</code></td>
             </tr>
             <tr>
               <td><strong>Linux</strong></td>
-              <td>x86_64 (Ubuntu / Debian / Fedora / VPS)</td>
+              <td>x86_64 (AMD64)</td>
               <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-x64.tar.gz"><code>p2psync-linux-x64.tar.gz</code></a></td>
+              <td><code>p2psync</code>, <code>p2psync-server</code></td>
             </tr>
             <tr>
               <td><strong>Linux ARM64</strong></td>
-              <td>AArch64 (Raspberry Pi 4/5 / ARM VPS)</td>
+              <td>AArch64 / Raspberry Pi 4–5</td>
               <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-arm64.tar.gz"><code>p2psync-linux-arm64.tar.gz</code></a></td>
-            </tr>
-            <tr>
-              <td><strong>macOS (Apple Silicon)</strong></td>
-              <td>ARM64 (M1, M2, M3, M4)</td>
-              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-macos-arm64.tar.gz"><code>p2psync-macos-arm64.tar.gz</code></a></td>
-            </tr>
-            <tr>
-              <td><strong>macOS (Intel)</strong></td>
-              <td>x86_64</td>
-              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-macos-intel.tar.gz"><code>p2psync-macos-intel.tar.gz</code></a></td>
+              <td><code>p2psync</code>, <code>p2psync-server</code></td>
             </tr>
           </tbody>
         </table>
 
-        <h3>Linux &amp; macOS One-Line Install</h3>
-        <pre><code>curl -LO https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-x64.tar.gz
-tar -xzf p2psync-linux-x64.tar.gz
-sudo mv p2psync /usr/local/bin/
-p2psync --version</code></pre>
+        <h2 id="lan-sync">Scenario 1: Same Wi-Fi / LAN Sync (Zero Configuration)</h2>
+        <p>When two or more computers share the same local Wi-Fi or Ethernet network, no server or IP configuration is needed:</p>
 
-        <h2 id="lan-sync">2. Sync Across Local Wi-Fi / LAN (Zero Server)</h2>
-        <p>When devices are on the same home or office network, no server configuration is needed:</p>
-        <pre><code># On Machine A (e.g. Linux / macOS):
-mkdir -p ~/SharedDocs
-p2psync --device-name laptop folder add docs ~/SharedDocs
-# -> Copy the printed Folder ID (e.g. 550e8400-e29b-41d4-a716-446655440000)
-p2psync --device-name laptop daemon --auto-trust</code></pre>
-        <pre><code># On Machine B (e.g. Windows PowerShell):
-cd C:\p2psync
-.\p2psync.exe --device-name desktop folder join 550e8400-e29b-41d4-a716-446655440000 docs D:\SharedDocs
-.\p2psync.exe --device-name desktop daemon --auto-trust</code></pre>
+        <h3 id="lan-device-a">1. On Computer A (Create Shared Folder)</h3>
+        <pre><code># Register a folder to sync — prints a generated Folder ID (UUID)
+p2psync --device-name desktop-a folder add docs ~/SharedDocs
 
-        <h2 id="wan-sync">3. Sync Over the Internet / 4G (WAN)</h2>
-        <p>When devices are on separate networks behind NAT or CGNAT, configure a coordinator/relay VPS once per machine (unless your binary already ships with a built-in default server):</p>
-        <pre><code># Configure once on each device (accepts IP:PORT or DOMAIN:PORT):
-p2psync config set-server 203.0.113.10:4001
+# Start continuous background sync
+p2psync --device-name desktop-a daemon --auto-trust</code></pre>
+
+        <h3 id="lan-device-b">2. On Computer B (e.g. Windows PowerShell)</h3>
+        <pre><code># Join using the exact Folder ID printed on Computer A
+.\p2psync.exe --device-name laptop-win folder join &lt;FOLDER_ID&gt; docs D:\SharedDocs
+
+# Start continuous background sync
+.\p2psync.exe --device-name laptop-win daemon --auto-trust</code></pre>
+
+        <h2 id="wan-sync">Scenario 2: Sync Over the Internet (WAN / 4G / Behind NAT)</h2>
+        <p>
+          Official builds ship pre-configured with the public zero-knowledge coordinator &amp; Circuit Relay v2 endpoint <strong><code>sync.hotrogiaiphapso.info:4001</code></strong> out of the box — so syncing across different networks works with the exact same commands as LAN (no manual server config or router port-forwarding required!):
+        </p>
+
+        <pre><code># On Computer A (verify default WAN coordinator &amp; start daemon):
 p2psync config test-server
+p2psync --device-name home-pc folder add work ~/WorkFiles
+p2psync --device-name home-pc daemon --auto-trust
 
-# Continuous background sync (both LAN mDNS and WAN auto-discovery/relay):
-p2psync daemon --auto-trust
+# On Computer B (Windows anywhere on WAN / 4G):
+.\p2psync.exe --device-name travel-laptop folder join &lt;FOLDER_ID&gt; work D:\WorkFiles
+.\p2psync.exe --device-name travel-laptop daemon --auto-trust
 
-# Or run a one-shot sync anytime (no peer address argument required!):
-p2psync sync --auto-trust</code></pre>
+# Optional: switch to your own private VPS anytime (or `config clear-server` to reset):
+p2psync config set-server my-vps.example.com:4001</code></pre>
 
-        <h2 id="background-service">4. Run Automatically on System Startup</h2>
-        <h3>Windows (Task Scheduler — Hidden Background Daemon)</h3>
-        <pre><code>$Action = New-ScheduledTaskAction -Execute "C:\p2psync\p2psync.exe" `
-  -Argument "--data-dir C:\p2psync\data --device-name win-pc daemon --auto-trust"
-$Trigger = New-ScheduledTaskTrigger -AtLogOn
-$Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0
-Register-ScheduledTask -TaskName "P2PSyncDaemon" -Action $Action -Trigger $Trigger -Settings $Settings -Force
-Start-ScheduledTask -TaskName "P2PSyncDaemon"</code></pre>
+        <div class="callout callout-tip">
+          <div class="callout-title">One-Shot Sync Without Daemon</div>
+          <p>Prefer syncing on demand instead of running continuously? Simply run <code>p2psync sync --auto-trust</code> (no peer address needed once a WAN server is configured) to pull &amp; push all changes and exit immediately.</p>
+        </div>
 
-        <h3>Linux (<code>systemd --user</code> Service)</h3>
-        <pre><code>mkdir -p ~/.config/systemd/user ~/.local/share/p2psync
+        <h2 id="self-host-vps">Self-Hosting <code>p2psync-server</code> on Your Own VPS</h2>
+        <p>
+          <code>p2psync-server</code> is stateless on disk (zero database, zero stored user files, &lt;15 MB RAM) and zero-knowledge: clients only announce irreversible <code>BLAKE3</code> hashes of their <code>Folder ID</code>s and relay Noise/TLS ciphertext.
+        </p>
+        <pre><code># Open TCP &amp; UDP port 4001 on your Linux VPS and run:
+sudo ufw allow 4001/tcp
+sudo ufw allow 4001/udp
+./p2psync-server --port 4001</code></pre>
 
-cat &lt;&lt;'EOF' &gt; ~/.config/systemd/user/p2psync.service
-[Unit]
-Description=P2PSync Background Folder Synchronization
-After=network-online.target
+        <h2 id="conflicts-and-security">Conflict Resolution &amp; Manual Device Trust</h2>
+        <ul>
+          <li><strong>Reviewing Concurrent Edit Conflicts:</strong> When two offline devices edit the same file, P2PSync preserves both files (creating <code>&lt;name&gt;.conflict-&lt;device&gt;-&lt;YYYYMMDD&gt;.&lt;ext&gt;</code>). After merging manually, run <code>p2psync conflicts list</code> and <code>p2psync conflicts resolve &lt;CONFLICT_ID&gt;</code> to merge causal Vector Clocks.</li>
+          <li><strong>Strict Manual Device Approval:</strong> Omit <code>--auto-trust</code> when running <code>p2psync daemon</code>, inspect connecting devices with <code>p2psync peer list</code>, and explicitly authorize trusted hardware via <code>p2psync peer trust &lt;DEVICE_ID&gt;</code>.</li>
+        </ul>
 
-[Service]
-ExecStart=/usr/local/bin/p2psync --data-dir %h/.local/share/p2psync --device-name linux-pc daemon --auto-trust
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=default.target
-EOF
-
-systemctl --user daemon-reload
-systemctl --user enable --now p2psync.service</code></pre>
-
-        <h2 id="self-host-server">5. Self-Host <code>p2psync-server</code> on Your Own VPS</h2>
-        <p><code>p2psync-server</code> is stateless on disk (aside from its Ed25519 keypair), consumes only a few megabytes of RAM, matches peers strictly on irreversible <code>BLAKE3</code> folder tokens, and relays Noise/TLS ciphertext without seeing plaintext files:</p>
-        <pre><code>curl -LO https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-x64.tar.gz
-tar -xzf p2psync-linux-x64.tar.gz
-sudo mv p2psync-server /usr/local/bin/
-sudo ufw allow 4001/tcp &amp;&amp; sudo ufw allow 4001/udp
-
-p2psync-server --port 4001</code></pre>
-
-        <h2 id="conflicts-and-trust">6. Resolving Conflicts &amp; Manual Device Trust</h2>
-        <pre><code># Inspect and resolve concurrent offline edit conflicts:
-p2psync conflicts list
-p2psync conflicts resolve &lt;CONFLICT_ID&gt;
-
-# Explicit device authorization (when running without --auto-trust):
-p2psync peer list
-p2psync peer trust &lt;DEVICE_ID&gt;
-p2psync peer untrust &lt;DEVICE_ID&gt;</code></pre>
+        <h2 id="cli-reference">Quick Command Reference</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Command</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>p2psync status</code></td>
+              <td>Show device identity, active WAN server, open conflicts, and configured folders.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync config set-server &lt;HOST:PORT&gt;</code></td>
+              <td>Save your WAN coordinator/relay VPS address (e.g. <code>203.0.113.10:4001</code>).</td>
+            </tr>
+            <tr>
+              <td><code>p2psync config test-server</code></td>
+              <td>Verify connectivity, uptime, and online peer count of <code>p2psync-server</code>.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync folder add &lt;name&gt; &lt;path&gt;</code></td>
+              <td>Create a new synchronized folder and print its shared <code>Folder ID</code>.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync folder join &lt;ID&gt; &lt;name&gt; &lt;path&gt;</code></td>
+              <td>Join an existing shared folder created on another device.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync daemon --auto-trust</code></td>
+              <td>Run continuous bidirectional sync across both LAN (mDNS) and WAN (Coordinator + Relay).</td>
+            </tr>
+            <tr>
+              <td><code>p2psync sync --auto-trust</code></td>
+              <td>Execute a single bidirectional sync pass and exit.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync conflicts list</code> / <code>resolve &lt;ID&gt;</code></td>
+              <td>Inspect and resolve concurrent edit conflicts.</td>
+            </tr>
+          </tbody>
+        </table>
       </article>
 
       <div id="doc-footer-nav"></div>
