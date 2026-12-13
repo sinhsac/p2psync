@@ -53,6 +53,14 @@ uninstall_server() {
     ufw delete allow "${PORT}/udp" >/dev/null 2>&1 || true
   fi
 
+  if [[ -f "/etc/apache2/sites-available/${PUBLIC_HOST}.conf" ]]; then
+    a2dissite "${PUBLIC_HOST}-le-ssl.conf" >/dev/null 2>&1 || true
+    a2dissite "${PUBLIC_HOST}.conf" >/dev/null 2>&1 || true
+    rm -f "/etc/apache2/sites-available/${PUBLIC_HOST}.conf" "/etc/apache2/sites-available/${PUBLIC_HOST}-le-ssl.conf"
+    rm -rf "/var/www/p2psync-landing"
+    apache2ctl configtest >/dev/null 2>&1 && systemctl reload apache2 || true
+  fi
+
   echo "[✓] Đã gỡ cài đặt ${SERVICE_NAME}."
   echo "    (Giữ lại khóa định danh tại ${STATE_DIR}; xóa thủ công bằng 'sudo rm -rf ${STATE_DIR}' nếu muốn đổi PeerId mới)."
 }
@@ -202,8 +210,64 @@ else
   echo "      UFW không bật hoặc không có sẵn — bỏ qua bước UFW (hãy kiểm tra Security Group của nhà cung cấp VPS nếu cần)."
 fi
 
-# 7. Khởi động dịch vụ & tự kiểm thử giao thức (Self-Test)
-echo "[6/6] Khởi động ${SERVICE_NAME} và chạy kiểm thử giao thức..."
+# 7. Cấu hình Apache VirtualHost + Let's Encrypt SSL cho truy cập trình duyệt Web (cổng 80/443)
+#    Lưu ý: Luồng P2P thực tế của phần mềm đi thẳng vào cổng 4001 (TCP + UDP QUIC), KHÔNG qua Apache.
+#    VirtualHost này giúp khi ai đó mở https://sync.hotrogiaiphapso.info trên trình duyệt sẽ có SSL hợp lệ
+#    và tự động chuyển hướng sang trang tài liệu https://sinhsac.github.io/p2psync/ (thay vì rơi vào web khác).
+if command -v apache2ctl >/dev/null 2>&1 && [[ -d /etc/apache2/sites-available ]]; then
+  echo "[6/7] Cấu hình Apache VirtualHost cho ${PUBLIC_HOST} (Web 80/443 -> Docs & /health)..."
+  mkdir -p /var/www/p2psync-landing
+  cat > /var/www/p2psync-landing/health.json <<JSONEOF
+{"status":"ok","service":"p2psync-server","endpoint":"${PUBLIC_HOST}:${PORT}","docs":"https://sinhsac.github.io/p2psync/"}
+JSONEOF
+
+  a2enmod rewrite headers >/dev/null 2>&1 || true
+
+  cat > "/etc/apache2/sites-available/${PUBLIC_HOST}.conf" <<APACHEEOF
+<VirtualHost *:80>
+    ServerName ${PUBLIC_HOST}
+    DocumentRoot /var/www/p2psync-landing
+
+    <Directory /var/www/p2psync-landing>
+        Options -Indexes -FollowSymLinks
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    Alias /health /var/www/p2psync-landing/health.json
+    <Location /health>
+        ForceType application/json
+        Header set Cache-Control "no-store"
+    </Location>
+
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteCond %{REQUEST_URI} !^/health$
+    RewriteRule ^ https://sinhsac.github.io/p2psync/ [R=302,L]
+
+    ErrorLog \${APACHE_LOG_DIR}/${PUBLIC_HOST}-error.log
+    CustomLog \${APACHE_LOG_DIR}/${PUBLIC_HOST}-access.log combined
+</VirtualHost>
+APACHEEOF
+
+  a2ensite "${PUBLIC_HOST}.conf" >/dev/null
+  if apache2ctl configtest >/dev/null 2>&1; then
+    systemctl reload apache2
+    echo "      Đã kích hoạt Apache VirtualHost cho ${PUBLIC_HOST}."
+    if command -v certbot >/dev/null 2>&1; then
+      echo "      Đang cấp chứng chỉ SSL Let's Encrypt cho https://${PUBLIC_HOST} ..."
+      certbot --apache --non-interactive --agree-tos --redirect -d "${PUBLIC_HOST}" >/dev/null 2>&1 \
+        && echo "      [✓] Đã bật HTTPS Let's Encrypt cho https://${PUBLIC_HOST}" \
+        || echo "      [i] Bỏ qua bước Certbot tự động (bạn có thể chạy 'sudo certbot --apache -d ${PUBLIC_HOST}' sau nếu cần)."
+    fi
+  else
+    echo "      [!] apache2ctl configtest báo lỗi — tạm tắt site ${PUBLIC_HOST}.conf để không ảnh hưởng Apache."
+    a2dissite "${PUBLIC_HOST}.conf" >/dev/null 2>&1 || true
+  fi
+fi
+
+# 8. Khởi động dịch vụ & tự kiểm thử giao thức (Self-Test)
+echo "[7/7] Khởi động ${SERVICE_NAME} và chạy kiểm thử giao thức..."
 systemctl daemon-reload
 systemctl enable "${SERVICE_NAME}" >/dev/null
 systemctl restart "${SERVICE_NAME}"
