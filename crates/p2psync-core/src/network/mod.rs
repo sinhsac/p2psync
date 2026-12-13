@@ -188,6 +188,7 @@ use behaviour::{P2pBehaviour, P2pBehaviourEvent, RelayServerBehaviour, SyncCodec
 
 const MAX_FRAME_SIZE: u64 = 16 * 1024 * 1024;
 
+#[allow(unreachable_code)]
 mod behaviour {
     use super::MAX_FRAME_SIZE;
     use crate::protocol::Message;
@@ -537,7 +538,7 @@ impl P2pHandle {
                                 }
                             }
                             SwarmEvent::Behaviour(P2pBehaviourEvent::RequestResponse(
-                                request_response::Event::Message { peer, message }
+                                request_response::Event::Message { peer, message, .. }
                             )) => {
                                 match message {
                                     request_response::Message::Request { request, channel, .. } => {
