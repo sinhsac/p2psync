@@ -1,0 +1,56 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/p2psync-core",
+    "crates/p2psync-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["P2PSync Contributors"]
+license = "MIT OR Apache-2.0"
+description = "Decentralized, end-to-end encrypted P2P file and folder synchronization powered by Rust, libp2p, QUIC, FastCDC, and BLAKE3"
+repository = "https://github.com/sinhsac/p2psync"
+keywords = ["p2p", "file-sync", "libp2p", "blake3", "fastcdc"]
+categories = ["network-programming", "command-line-utilities", "filesystem"]
+
+[workspace.dependencies]
+serde = { version = "=1.0.203", features = ["derive"] }
+serde_json = "=1.0.117"
+rusqlite = { version = "=0.31.0", features = ["bundled"] }
+blake3 = "=1.5.1"
+ignore = "=0.4.22"
+walkdir = "=2.5.0"
+clap = { version = "=4.4.18", features = ["derive", "env"] }
+tracing = "=0.1.40"
+tracing-subscriber = { version = "=0.3.18", features = ["env-filter"] }
+thiserror = "=1.0.61"
+anyhow = "=1.0.86"
+uuid = { version = "=1.8.0", features = ["v4", "serde"] }
+chrono = { version = "=0.4.38", features = ["serde"] }
+rand = "=0.8.5"
+ed25519-dalek = "=2.1.1"
+zeroize = "=1.8.1"
+tokio = { version = "1.40", features = ["full"] }
+futures = "0.3"
+async-trait = "0.1"
+fastcdc = "3.1"
+libp2p = { version = "0.54", features = [
+    "tokio",
+    "tcp",
+    "noise",
+    "yamux",
+    "quic",
+    "mdns",
+    "identify",
+    "ping",
+    "relay",
+    "dcutr",
+    "autonat",
+    "request-response",
+    "json",
+    "macros",
+    "serde",
+    "ed25519",
+] }

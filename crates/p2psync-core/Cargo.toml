@@ -1,0 +1,33 @@
+[package]
+name = "p2psync-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+rusqlite = { workspace = true }
+blake3 = { workspace = true }
+ignore = { workspace = true }
+walkdir = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+rand = { workspace = true }
+ed25519-dalek = { workspace = true }
+zeroize = { workspace = true }
+tokio = { workspace = true }
+futures = { workspace = true }
+async-trait = { workspace = true }
+fastcdc = { workspace = true }
+libp2p = { workspace = true }
+
+[dev-dependencies]
+tempfile = "=3.10.1"
