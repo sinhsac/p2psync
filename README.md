@@ -2,9 +2,12 @@
 
 [![CI](https://github.com/sinhsac/p2psync/actions/workflows/ci.yml/badge.svg)](https://github.com/sinhsac/p2psync/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/sinhsac/p2psync?include_prereleases&label=Release)](https://github.com/sinhsac/p2psync/releases)
+[![Docs](https://img.shields.io/badge/Docs-sinhsac.github.io%2Fp2psync-0f766e.svg)](https://sinhsac.github.io/p2psync/)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-MIT)
 [![Built with Rust](https://img.shields.io/badge/Language-Rust-orange.svg)](https://www.rust-lang.org/)
 [![P2P Engine: libp2p](https://img.shields.io/badge/P2P-libp2p%20%2B%20QUIC-blueviolet.svg)](https://libp2p.io/)
+
+> **Hướng Dẫn Sử Dụng Cho Người Dùng Cuối (Tiếng Việt & English)**: [**https://sinhsac.github.io/p2psync/**](https://sinhsac.github.io/p2psync/) | [**English Guide**](https://sinhsac.github.io/p2psync/en.html)
 
 **P2PSync** is a fast, open-source, **decentralized peer-to-peer (P2P) folder synchronization** engine, CLI (`p2psync`), and lightweight WAN discovery/relay server (`p2psync-server`) written in **Rust**. Synchronize directories directly across **Linux, Windows, and macOS** without uploading your private data to third-party cloud storage.
 

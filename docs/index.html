@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P2PSync — Hướng Dẫn Đồng Bộ Thư Mục P2P Mã Hóa Đa Nền Tảng (Windows, Linux, macOS)</title>
+  <meta name="description" content="Hướng dẫn sử dụng P2PSync từ A-Z cho người dùng cuối: đồng bộ thư mục trực tiếp P2P giữa Windows, Linux và macOS không qua đám mây, tự tìm nhau trong LAN (mDNS) và xuyên NAT qua Internet (WAN) chỉ với Folder ID, mã hóa đầu-cuối, không bao giờ mất dữ liệu." />
+  <meta name="author" content="Sac (sinhsac)" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#0F766E" />
+  <link rel="canonical" href="https://sinhsac.github.io/p2psync/" />
+  <link rel="alternate" hreflang="vi" href="https://sinhsac.github.io/p2psync/" />
+  <link rel="alternate" hreflang="en" href="https://sinhsac.github.io/p2psync/en.html" />
+  <link rel="alternate" hreflang="x-default" href="https://sinhsac.github.io/p2psync/" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F766E'/%3E%3Cpath d='M20 24h18l-5-5m5 5-5 5M44 40H26l5-5m-5 5 5 5' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+
+  <!-- Open Graph / Social Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="sinhsac.github.io" />
+  <meta property="og:locale" content="vi_VN" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="P2PSync — Đồng Bộ Thư Mục P2P Mã Hóa Đầu-Cuối Không Cần Đám Mây" />
+  <meta property="og:description" content="Đồng bộ file &amp; thư mục trực tiếp giữa Windows, Linux và macOS: tự tìm máy trong mạng LAN, tự xuyên NAT ngoài Internet (WAN) qua p2psync-server, chia nhỏ FastCDC &amp; kiểm toàn vẹn BLAKE3." />
+  <meta property="og:url" content="https://sinhsac.github.io/p2psync/" />
+  <meta property="og:image" content="https://opengraph.githubassets.com/1/sinhsac/p2psync" />
+  <meta property="og:image:alt" content="P2PSync — Decentralized Encrypted P2P Folder Synchronization" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="P2PSync — Đồng Bộ Thư Mục P2P Mã Hóa Đa Nền Tảng" />
+  <meta name="twitter:description" content="Hướng dẫn sử dụng P2PSync cho Windows, Linux, macOS: đồng bộ trực tiếp không giới hạn dung lượng, tự tìm máy trong LAN &amp; WAN." />
+  <meta name="twitter:image" content="https://opengraph.githubassets.com/1/sinhsac/p2psync" />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "P2PSync",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Windows 10/11 (x64, ARM64), Linux (x64, ARM64), macOS (Apple Silicon, Intel)",
+        "softwareVersion": "0.2.0",
+        "inLanguage": ["vi", "en"],
+        "url": "https://sinhsac.github.io/p2psync/",
+        "codeRepository": "https://github.com/sinhsac/p2psync",
+        "downloadUrl": "https://github.com/sinhsac/p2psync/releases/latest",
+        "license": "https://opensource.org/licenses/MIT",
+        "description": "Công cụ đồng bộ thư mục ngang hàng (P2P) mã hóa đầu-cuối viết bằng Rust (libp2p QUIC/TCP, FastCDC, BLAKE3, Vector Clocks) cho Windows, Linux và macOS.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "Sac (sinhsac)",
+          "url": "https://sinhsac.github.io/",
+          "sameAs": ["https://github.com/sinhsac"]
+        },
+        "featureList": [
+          "Đồng bộ trực tiếp ngang hàng P2P không lưu trữ file trên đám mây bên thứ ba",
+          "Tự động tìm máy trong mạng Wi-Fi/LAN qua mDNS mà không cần Internet",
+          "Tự động tìm nhau và xuyên NAT trên Internet (WAN) qua p2psync-server chỉ với IP:PORT và Folder ID",
+          "Chia nhỏ file thông minh bằng FastCDC (chỉ truyền phần dữ liệu thay đổi) và kiểm chứng BLAKE3",
+          "Bảo vệ xung đột bằng Vector Clocks — giữ cả hai bản khi sửa trùng lúc offline, không bao giờ mất dữ liệu"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "P2PSync có giới hạn dung lượng hay kích thước file không?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Không. Vì file truyền trực tiếp giữa ổ cứng các máy của bạn (không lưu trên cloud trung gian), dung lượng đồng bộ chỉ phụ thuộc vào ổ cứng của bạn."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Hai máy ở 2 nơi khác nhau (khác mạng Wi-Fi / dùng 4G) có đồng bộ được không?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Được hoàn toàn. Chỉ cần cấu hình địa chỉ máy chủ điều phối p2psync-server (IP:PORT) một lần duy nhất, hai máy sẽ tự tìm thấy nhau theo Folder ID và tự đục lỗ NAT hoặc chuyển tiếp mã hóa đầu-cuối mà không cần mở port modem nhà mạng."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Máy chủ VPS chạy p2psync-server có đọc được file của tôi không?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Không. p2psync-server hoạt động theo cơ chế Zero-Knowledge: chỉ khớp mã băm một chiều BLAKE3 của Folder ID và chuyển tiếp luồng dữ liệu đã mã hóa đầu-cuối Noise/TLS, hoàn toàn không lưu file và không biết tên thư mục hay nội dung file."
+            }
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "sinhsac.github.io",
+            "item": "https://sinhsac.github.io/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "P2PSync",
+            "item": "https://sinhsac.github.io/p2psync/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <link rel="stylesheet" href="https://sinhsac.github.io/assets/shared.css" />
+  <script>
+    (function(){try{var t=localStorage.getItem("sinhsac-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.setAttribute("data-theme","dark");}catch(e){}})();
+  </script>
+</head>
+<body data-page="guide" data-current-repo="p2psync">
+  <header id="site-header"></header>
+
+  <div class="docs-layout">
+    <aside id="docs-sidebar"></aside>
+
+    <main class="docs-main">
+      <div class="doc-hero">
+        <div class="doc-breadcrumbs">
+          <a href="https://sinhsac.github.io/">sinhsac.github.io</a>
+          <span>/</span>
+          <span>p2psync</span>
+        </div>
+        <h1>P2PSync — Hướng Dẫn Sử Dụng</h1>
+        <p class="doc-lead">
+          Đồng bộ thư mục <strong>trực tiếp giữa các máy tính của bạn (Windows, Linux, macOS)</strong> mà không cần tải dữ liệu riêng tư lên Google Drive, OneDrive hay Dropbox. Tự động thấy nhau trong mạng <strong>Wi-Fi / LAN</strong> với tốc độ tối đa, tự động tìm nhau xuyên <strong>Internet / 4G (WAN)</strong> chỉ bằng một mã <code>Folder ID</code>, mã hóa đầu-cuối và <strong>không bao giờ làm mất file</strong>.
+        </p>
+        <div class="doc-badges">
+          <span class="pill">v0.2.0 Release</span>
+          <span class="pill">Windows · Linux · macOS</span>
+          <span class="pill">Rust · libp2p QUIC</span>
+          <span class="pill">Zero-Config LAN &amp; WAN</span>
+          <span class="pill">FastCDC + BLAKE3</span>
+          <span class="pill">MIT / Apache-2.0</span>
+        </div>
+        <div class="doc-hero-actions">
+          <a class="btn btn-primary" href="#tai-ve-va-cai-dat">Tải P2PSync v0.2.0 ↓</a>
+          <a class="btn" href="#bat-dau-nhanh-3-buoc">Bắt Đầu Trong 2 Phút ↓</a>
+          <a class="btn" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">GitHub Releases ↗</a>
+          <a class="btn" href="en.html">🇬🇧 English Guide →</a>
+        </div>
+      </div>
+
+      <article class="doc-article" id="doc-content">
+        <h2 id="vi-sao-chon-p2psync">Vì sao nên dùng P2PSync?</h2>
+        <ul>
+          <li><strong>100% Riêng Tư &amp; Không Giới Hạn Dung Lượng:</strong> Dữ liệu bay thẳng từ ổ cứng máy này sang ổ cứng máy kia qua kênh mã hóa <code>QUIC / Noise</code>. Không tốn phí thuê bao đám mây hàng tháng, ổ cứng bạn còn trống bao nhiêu thì đồng bộ được bấy nhiêu.</li>
+          <li><strong>Tự Động Thông Minh Ở Cả LAN Lẫn Internet (WAN):</strong> Khi 2 máy chung Wi-Fi/mạng dây ở nhà hoặc văn phòng, chúng tự nhận ra nhau ngay lập tức (kể cả khi mất mạng Internet). Khi mang laptop đi công tác hay dùng 4G, chúng tự tìm nhau qua trạm hẹn <code>p2psync-server</code> mà bạn không cần biết mở port router là gì.</li>
+          <li><strong>Chỉ Truyền Phần Thay Đổi (FastCDC):</strong> Nếu bạn sửa vài trang trong một file tài liệu hay database nặng 500 MB, P2PSync tự cắt file thông minh (16 KB – 256 KB) và chỉ gửi đúng vài mảnh vừa thay đổi, cực kỳ tiết kiệm băng thông.</li>
+          <li><strong>Không Bao Giờ Ghi Đè Mất Dữ Liệu:</strong> Nếu bạn lỡ sửa cùng một file trên cả PC lẫn Laptop khi đang offline, P2PSync sẽ giữ nguyên file gốc và lưu bản còn lại thành file <code>.conflict-...</code> để bạn tự chọn, tuyệt đối không âm thầm xóa đè bài làm của bạn.</li>
+        </ul>
+
+        <h2 id="bat-dau-nhanh-3-buoc">Bắt đầu nhanh chỉ với 3 bước</h2>
+        <div class="step-grid">
+          <div class="step-card">
+            <div class="step-num">1</div>
+            <h4>Tải file chạy đơn gọn</h4>
+            <p>Tải gói <code>p2psync</code> đúng hệ điều hành (Windows <code>.zip</code>, Linux/macOS <code>.tar.gz</code>). Giải nén là chạy ngay, không cần cài thêm phần mềm phụ trợ.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">2</div>
+            <h4>Tạo thư mục ở Máy 1</h4>
+            <p>Chạy lệnh <code>p2psync folder add</code> cho thư mục muốn chia sẻ. Phần mềm sẽ cấp cho thư mục đó một mã định danh duy nhất gọi là <strong>Folder ID</strong>.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">3</div>
+            <h4>Nhập Folder ID ở Máy 2</h4>
+            <p>Trên máy thứ hai (hoặc máy thứ 3, 4...), chạy <code>p2psync folder join &lt;FOLDER_ID&gt;</code> rồi bật <code>p2psync daemon --auto-trust</code>. Hai máy sẽ tự đồng bộ 2 chiều!</p>
+          </div>
+        </div>
+
+        <h2 id="tai-ve-va-cai-dat">1. Tải về &amp; Cài đặt</h2>
+        <p>Mỗi gói tải về từ <a href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">GitHub Releases (v0.2.0)</a> đều đã đóng gói sẵn 2 file chạy độc lập: <code>p2psync</code> (dành cho máy người dùng) và <code>p2psync-server</code> (chỉ dùng khi bạn muốn tự dựng trạm điều phối trên VPS riêng).</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Hệ điều hành</th>
+              <th>Dòng máy</th>
+              <th>Link tải trực tiếp (v0.2.0)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Windows 10 / 11</strong></td>
+              <td>PC / Laptop thông dụng (64-bit Intel/AMD)</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-windows-x64.zip"><code>p2psync-windows-x64.zip</code></a></td>
+            </tr>
+            <tr>
+              <td><strong>Windows ARM</strong></td>
+              <td>Surface / Snapdragon X Elite (ARM64)</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-windows-arm64.zip"><code>p2psync-windows-arm64.zip</code></a></td>
+            </tr>
+            <tr>
+              <td><strong>Linux</strong></td>
+              <td>Ubuntu / Debian / Fedora / VPS (x86_64)</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-x64.tar.gz"><code>p2psync-linux-x64.tar.gz</code></a></td>
+            </tr>
+            <tr>
+              <td><strong>Linux ARM64</strong></td>
+              <td>Raspberry Pi 4/5 / ARM VPS (AArch64)</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-arm64.tar.gz"><code>p2psync-linux-arm64.tar.gz</code></a></td>
+            </tr>
+            <tr>
+              <td><strong>macOS (Apple Silicon)</strong></td>
+              <td>MacBook / Mac mini chip M1, M2, M3, M4</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-macos-arm64.tar.gz"><code>p2psync-macos-arm64.tar.gz</code></a></td>
+            </tr>
+            <tr>
+              <td><strong>macOS (Intel)</strong></td>
+              <td>Máy Mac đời chip Intel (x86_64)</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-macos-intel.tar.gz"><code>p2psync-macos-intel.tar.gz</code></a></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Cách mở trên Windows</h3>
+        <p>Giải nén file <code>p2psync-windows-x64.zip</code> vào một thư mục cố định (ví dụ <code>C:\p2psync</code>), sau đó nhấn chuột phải vào thư mục chọn <strong>Open in Terminal</strong> (hoặc mở <strong>PowerShell</strong>) và gõ:</p>
+        <pre><code>cd C:\p2psync
+.\p2psync.exe --version</code></pre>
+
+        <h3>Cách cài nhanh trên Linux &amp; macOS</h3>
+        <p>Mở Terminal và chạy lệnh tải + đưa vào đường dẫn hệ thống (thay tên file tương ứng nếu dùng macOS hoặc ARM64):</p>
+        <pre><code>curl -LO https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-x64.tar.gz
+tar -xzf p2psync-linux-x64.tar.gz
+sudo mv p2psync /usr/local/bin/
+p2psync --version</code></pre>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">Mẹo trên macOS lần đầu mở</div>
+          <p>Nếu macOS hỏi xác nhận file tải từ Internet, bạn chạy <code>xattr -d com.apple.quarantine ./p2psync</code> trước khi chuyển vào <code>/usr/local/bin/</code> là dùng mượt ngay.</p>
+        </div>
+
+        <h2 id="dong-bo-trong-mang-lan">2. Đồng bộ 2 máy trong cùng mạng Wi-Fi / LAN (Không cần Server)</h2>
+        <p>Giả sử bạn có <strong>Máy 1 (Linux hoặc macOS)</strong> và <strong>Máy 2 (Windows)</strong> cùng bắt chung một mạng Wi-Fi hoặc cắm chung mạng LAN văn phòng. Bạn <strong>không cần cấu hình IP hay server nào cả</strong>:</p>
+
+        <h3>Bước A — Trên Máy 1: Đăng ký thư mục cần đồng bộ</h3>
+        <pre><code># Tạo thư mục (nếu chưa có) và thêm vào P2PSync với tên gợi nhớ "tailieu"
+mkdir -p ~/TaiLieuChung
+p2psync --device-name may-linux folder add tailieu ~/TaiLieuChung</code></pre>
+        <p>Màn hình sẽ in ra dòng <strong>Folder ID</strong> (một dãy mã dạng <code>550e8400-e29b-41d4-a716-446655440000</code>). Hãy copy mã này, rồi bật chế độ đồng bộ tự động:</p>
+        <pre><code>p2psync --device-name may-linux daemon --auto-trust</code></pre>
+
+        <h3>Bước B — Trên Máy 2 (Windows PowerShell): Ghép nối cùng Folder ID</h3>
+        <pre><code>cd C:\p2psync
+
+# Ghép nối thư mục D:\TaiLieuChung trên Windows vào đúng Folder ID của Máy 1
+.\p2psync.exe --device-name may-win folder join 550e8400-e29b-41d4-a716-446655440000 tailieu D:\TaiLieuChung
+
+# Bật đồng bộ tự động
+.\p2psync.exe --device-name may-win daemon --auto-trust</code></pre>
+        <p><strong>Xong!</strong> Chỉ sau vài giây, nhờ sóng nội bộ <code>mDNS</code>, hai máy sẽ tự tìm thấy nhau. Mọi file bạn chép vào, chỉnh sửa hay xóa ở <code>~/TaiLieuChung</code> sẽ tự động xuất hiện/cập nhật ở <code>D:\TaiLieuChung</code> và ngược lại!</p>
+
+        <h2 id="dong-bo-qua-internet-wan">3. Đồng bộ từ xa qua Internet / 4G / Khác mạng (WAN)</h2>
+        <p>Khi một máy để ở nhà còn máy kia mang ra quán cafe, đi công tác hoặc phát 4G điện thoại, sóng nội bộ <code>mDNS</code> không đi xuyên qua Internet được. Lúc này các máy sẽ tìm nhau thông qua một <strong>máy chủ hẹn (Coordinator &amp; Relay Server)</strong>.</p>
+
+        <div class="callout">
+          <div class="callout-title">Chỉ cần nhập IP:PORT một lần duy nhất (Không cần mở port modem, không cần PeerId)</div>
+          <p>Nếu bản P2PSync bạn tải về đã được tích hợp sẵn máy chủ mặc định của nhà phát triển, bạn <strong>không cần làm gì thêm</strong> — cứ chạy <code>p2psync daemon --auto-trust</code> như ở Mục 2 là tự chạy xuyên Internet! Nếu bạn dùng máy chủ VPS riêng (ví dụ IP <code>203.0.113.10:4001</code> hoặc tên miền <code>sync.tenmien.com:4001</code>), hãy khai báo 1 lần trên mỗi máy như bên dưới.</p>
+        </div>
+
+        <h3>Khai báo máy chủ kết nối Internet (làm 1 lần trên mỗi máy)</h3>
+        <pre><code># Trên Linux / macOS:
+p2psync config set-server 203.0.113.10:4001
+p2psync config test-server
+
+# Trên Windows (PowerShell):
+.\p2psync.exe config set-server 203.0.113.10:4001
+.\p2psync.exe config test-server</code></pre>
+        <p>Khi lệnh <code>test-server</code> báo <code>Connected successfully!</code>, từ lúc đó trở đi:</p>
+        <ul>
+          <li><strong>Nếu hai máy đang ở gần nhau (chung Wi-Fi):</strong> P2PSync vẫn tự ưu tiên truyền thẳng qua Wi-Fi nội bộ cực nhanh.</li>
+          <li><strong>Nếu hai máy ở xa nhau (qua Internet):</strong> Hai máy tự hỏi máy chủ xem máy kia đang ở đâu để <strong>đục lỗ NAT nối thẳng P2P</strong>, hoặc tự động bắc cầu mã hóa qua máy chủ nếu mạng 4G/công ty chặn chặt!</li>
+        </ul>
+
+        <h3>Đồng bộ tức thì 1 lần (không cần chạy ngầm liên tục)</h3>
+        <p>Nếu bạn không muốn bật <code>daemon</code> chạy liên tục mà chỉ muốn bấm đồng bộ mỗi khi làm việc xong rồi tắt ngay, chỉ cần gõ:</p>
+        <pre><code>p2psync sync --auto-trust</code></pre>
+        <p>P2PSync sẽ tự lên máy chủ tìm các thiết bị của bạn đang online, kéo file mới về, đẩy file mới đi, in bảng báo cáo kết quả (<code>Files Pulled / Files Pushed</code>) rồi tự kết thúc gọn gàng.</p>
+
+        <h2 id="dong-bo-nhieu-may-va-nhieu-thu-muc">4. Đồng bộ 3, 4... nhiều máy hoặc nhiều thư mục</h2>
+        <ul>
+          <li><strong>Thêm máy thứ 3, thứ 4 vào cùng thư mục:</strong> Bạn chỉ việc cài <code>p2psync</code> lên máy mới, cấu hình cùng server (nếu ở ngoài WAN) và chạy đúng lệnh <code>p2psync folder join &lt;FOLDER_ID&gt; &lt;tên&gt; &lt;đường-dẫn&gt;</code>. Toàn bộ các máy sẽ tự động hội tụ dữ liệu với nhau theo mô hình mạng lưới (Mesh).</li>
+          <li><strong>Đồng bộ nhiều thư mục khác nhau (ví dụ: Tài liệu, Ảnh thiết kế, Code):</strong> Chỉ cần chạy <code>p2psync folder add</code> cho từng thư mục. Mỗi thư mục có một <code>Folder ID</code> riêng — máy nào bạn cho <code>folder join</code> mã nào thì chỉ nhận đúng thư mục đó!</li>
+          <li><strong>Kiểm tra trạng thái bất kỳ lúc nào:</strong> Chạy <code>p2psync status</code> để xem danh sách toàn bộ thư mục, số lượng file đang quản lý, server WAN đang dùng và số thiết bị đã ghép nối.</li>
+        </ul>
+
+        <h2 id="chay-ngam-tu-dong-khi-bat-may">5. Thiết lập tự động chạy ngầm khi mở máy</h2>
+        <p>Để P2PSync hoạt động hoàn toàn tự động giống hệt ứng dụng đồng bộ nền (mở máy lên là tự đồng bộ mà không cần giữ cửa sổ Terminal/PowerShell), bạn làm theo hướng dẫn tương ứng với máy của mình:</p>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">Lưu ý quan trọng về thư mục dữ liệu (<code>--data-dir</code>)</div>
+          <p>Mặc định P2PSync tạo thư mục cấu hình <code>.p2psync</code> ngay tại thư mục bạn đang đứng gõ lệnh. Khi cài chạy ngầm tự động, hãy luôn truyền đường dẫn cố định cho <code>--data-dir</code> (ví dụ <code>C:\p2psync\data</code> trên Windows hoặc <code>~/.local/share/p2psync</code> trên Linux) để mọi lệnh dùng chung đúng một cơ sở dữ liệu!</p>
+        </div>
+
+        <h3>Trên Windows (Tự chạy ngầm bằng Task Scheduler)</h3>
+        <p>Mở <strong>PowerShell (Run as Administrator)</strong> và chạy lệnh sau để tạo tác vụ chạy ngầm ngay khi đăng nhập Windows (không hiện cửa sổ đen):</p>
+        <pre><code>$Action = New-ScheduledTaskAction -Execute "C:\p2psync\p2psync.exe" `
+  -Argument "--data-dir C:\p2psync\data --device-name win-pc daemon --auto-trust"
+$Trigger = New-ScheduledTaskTrigger -AtLogOn
+$Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0
+Register-ScheduledTask -TaskName "P2PSyncDaemon" -Action $Action -Trigger $Trigger -Settings $Settings -Force
+Start-ScheduledTask -TaskName "P2PSyncDaemon"</code></pre>
+        <p><em>(Khi quản lý thư mục bằng tay trên Windows, nhớ gõ kèm <code>.\p2psync.exe --data-dir C:\p2psync\data status</code> để xem đúng dữ liệu của tiến trình chạy ngầm).</em></p>
+
+        <h3>Trên Linux (Dịch vụ người dùng <code>systemd --user</code>)</h3>
+        <pre><code>mkdir -p ~/.config/systemd/user ~/.local/share/p2psync
+
+cat &lt;&lt;'EOF' &gt; ~/.config/systemd/user/p2psync.service
+[Unit]
+Description=P2PSync Background Folder Synchronization
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/p2psync --data-dir %h/.local/share/p2psync --device-name linux-pc daemon --auto-trust
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOF
+
+systemctl --user daemon-reload
+systemctl --user enable --now p2psync.service
+systemctl --user status p2psync.service</code></pre>
+
+        <h2 id="xu-ly-xung-dot-va-bao-mat">6. Xử lý khi sửa trùng file (Conflict) &amp; Chế độ bảo mật chặt</h2>
+
+        <h3>Khi 2 máy cùng sửa 1 file lúc chưa kịp nối mạng</h3>
+        <p>Ví dụ file <code>baocao.docx</code> vừa được bạn sửa trên Laptop lúc trên máy bay, đồng thời đồng nghiệp ở văn phòng cũng sửa file <code>baocao.docx</code> đó trên PC. Khi Laptop có mạng trở lại:</p>
+        <ol>
+          <li>File <code>baocao.docx</code> trên máy bạn <strong>vẫn được giữ nguyên 100%</strong>.</li>
+          <li>Bản sửa từ máy kia được tải về bên cạnh dưới tên <code>baocao.conflict-win-pc-20261213.docx</code>.</li>
+          <li>Sau khi bạn mở 2 file, gộp nội dung ưng ý vào <code>baocao.docx</code> và xóa file <code>.conflict-...</code> đi, hãy chạy lệnh sau để báo cho hệ thống biết xung đột đã được giải quyết:</li>
+        </ol>
+        <pre><code># Xem danh sách các file từng bị sửa trùng
+p2psync conflicts list
+
+# Đánh dấu đã giải quyết xong (hợp nhất lịch sử phiên bản)
+p2psync conflicts resolve &lt;CONFLICT_ID&gt;</code></pre>
+
+        <h3>Chế độ bảo mật chặt (Duyệt từng máy thủ công, không dùng <code>--auto-trust</code>)</h3>
+        <p>Cờ <code>--auto-trust</code> rất tiện khi dùng cá nhân (ai biết đúng mã UUID <code>Folder ID</code> bí mật của bạn là đồng bộ được ngay). Nếu dùng trong môi trường doanh nghiệp muốn kiểm duyệt từng thiết bị bằng tay:</p>
+        <ol>
+          <li>Chạy <code>p2psync daemon</code> <strong>không có</strong> chữ <code>--auto-trust</code>.</li>
+          <li>Khi máy mới kết nối lần đầu, nó sẽ bị chặn ở trạng thái <code>trusted = no</code>.</li>
+          <li>Trên máy chủ sở hữu thư mục, kiểm tra và cấp quyền cho đúng <code>DEVICE ID</code> đó:</li>
+        </ol>
+        <pre><code>p2psync peer list
+p2psync peer trust &lt;DEVICE_ID_CUA_MAY_MOI&gt;
+
+# Khi nhân sự nghỉ việc hoặc mất máy, thu hồi quyền ngay lập tức bằng:
+p2psync peer untrust &lt;DEVICE_ID&gt;</code></pre>
+
+        <h2 id="tu-dung-server-tren-vps">7. Tự dựng trạm điều phối riêng trên VPS (<code>p2psync-server</code>)</h2>
+        <p>Nếu bạn có một VPS nhỏ (chỉ cần cấu hình tối thiểu 512 MB RAM là chạy thoải mái hàng trăm thiết bị vì server không lưu trữ file người dùng), bạn có thể tự chạy <code>p2psync-server</code> để hoàn toàn làm chủ hạ tầng kết nối WAN:</p>
+        <pre><code># 1. Tải gói Linux lên VPS và giải nén
+curl -LO https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-x64.tar.gz
+tar -xzf p2psync-linux-x64.tar.gz
+sudo mv p2psync-server /usr/local/bin/
+
+# 2. Mở cổng 4001 (cả TCP và UDP cho QUIC) trên tường lửa VPS
+sudo ufw allow 4001/tcp
+sudo ufw allow 4001/udp
+
+# 3. Tạo systemd service chạy tự động 24/7 trên VPS
+sudo tee /etc/systemd/system/p2psync-server.service &gt; /dev/null &lt;&lt;'EOF'
+[Unit]
+Description=P2PSync WAN Coordinator &amp; Circuit Relay v2 Server
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/p2psync-server --port 4001 --data-dir /var/lib/p2psync-server
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now p2psync-server
+sudo systemctl status p2psync-server</code></pre>
+        <p>Sau đó trên mọi máy tính của bạn (hoặc nhóm của bạn), chỉ cần gõ <code>p2psync config set-server &lt;IP_VPS_CUA_BAN&gt;:4001</code> là hoàn tất!</p>
+
+        <h2 id="bang-tra-cuu-lenh">8. Bảng tra cứu nhanh các câu lệnh</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Câu lệnh</th>
+              <th>Công dụng</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>p2psync status</code></td>
+              <td>Xem tổng quan tên máy, Device ID, server WAN, danh sách thư mục và số file.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync folder add &lt;tên&gt; &lt;đường-dẫn&gt;</code></td>
+              <td>Tạo thư mục đồng bộ mới và sinh mã <code>Folder ID</code> để chia sẻ sang máy khác.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync folder join &lt;id&gt; &lt;tên&gt; &lt;đường-dẫn&gt;</code></td>
+              <td>Tham gia đồng bộ vào một thư mục đã có sẵn bằng mã <code>Folder ID</code>.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync folder list</code> / <code>remove &lt;id&gt;</code></td>
+              <td>Liệt kê hoặc ngừng đồng bộ một thư mục (không xóa file thật trên ổ cứng).</td>
+            </tr>
+            <tr>
+              <td><code>p2psync config set-server &lt;ip:port&gt;</code></td>
+              <td>Lưu địa chỉ máy chủ <code>p2psync-server</code> để tự tìm nhau qua Internet (WAN).</td>
+            </tr>
+            <tr>
+              <td><code>p2psync config test-server</code></td>
+              <td>Kiểm tra kết nối tới máy chủ VPS, xem thời gian hoạt động và số máy đang online.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync daemon --auto-trust</code></td>
+              <td>Chạy đồng bộ tự động liên tục hai chiều (cả LAN mDNS lẫn WAN Relay).</td>
+            </tr>
+            <tr>
+              <td><code>p2psync sync --auto-trust</code></td>
+              <td>Chạy đồng bộ ngay lập tức 1 lần với các máy đang online rồi thoát.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync files &lt;folder-id&gt;</code></td>
+              <td>Xem danh sách toàn bộ file và trạng thái (<code>active</code> / <code>deleted</code>) trong thư mục.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync peer list</code> / <code>trust &lt;id&gt;</code></td>
+              <td>Xem danh sách thiết bị đã gặp và cấp/thu hồi quyền đồng bộ.</td>
+            </tr>
+            <tr>
+              <td><code>p2psync conflicts list</code> / <code>resolve &lt;id&gt;</code></td>
+              <td>Kiểm tra và đánh dấu hoàn tất xử lý các file bị sửa trùng lúc mất mạng.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2 id="cau-hoi-thuong-gap">9. Câu hỏi thường gặp (FAQ)</h2>
+        <h3>Xóa lệnh đồng bộ (<code>folder remove</code>) có làm mất file trên máy không?</h3>
+        <p><strong>Không.</strong> Lệnh <code>p2psync folder remove &lt;folder-id&gt;</code> chỉ ngừng theo dõi thư mục đó trong cơ sở dữ liệu của P2PSync, toàn bộ file và thư mục thật trên ổ cứng của bạn vẫn còn nguyên vẹn.</p>
+
+        <h3>Nhưng nếu tôi xóa một file bên trong thư mục đang đồng bộ thì sao?</h3>
+        <p>Khi bạn xóa một file thật trong thư mục đang bật đồng bộ, P2PSync hiểu đó là thao tác xóa chủ đích của bạn và sẽ đồng bộ lệnh xóa (tombstone) sang các máy còn lại — trừ khi máy kia vừa sửa file đó mới hơn lúc bạn chưa nhận về, khi đó P2PSync sẽ giữ lại bản mới để tránh mất dữ liệu oan!</p>
+
+        <h3>P2PSync tự bỏ qua những file nào?</h3>
+        <p>Bộ quét của P2PSync tự động tôn trọng file <code>.gitignore</code> trong dự án của bạn (ví dụ không đồng bộ nhầm thư mục rác <code>node_modules/</code> hay <code>target/</code> nặng hàng GB khi bạn đồng bộ thư mục code!) cũng như bỏ qua thư mục tạm nội bộ <code>.p2psync-tmp</code>.</p>
+
+        <h3>Máy chủ VPS chạy <code>p2psync-server</code> có xem trộm được file của tôi không?</h3>
+        <p><strong>Tuyệt đối không.</strong> Ngay từ máy bạn, mã <code>Folder ID</code> đã được băm một chiều bằng thuật toán mật mã <code>BLAKE3</code> trước khi gửi lên VPS, còn toàn bộ dữ liệu file được mã hóa đầu-cuối giữa 2 máy của bạn bằng khóa riêng <code>Ed25519 / Noise / TLS</code>. Máy chủ VPS chỉ chuyển tiếp các gói tin đã mã hóa mù và không lưu bất kỳ file nào xuống đĩa.</p>
+      </article>
+
+      <div id="doc-footer-nav"></div>
+    </main>
+
+    <aside id="docs-toc"></aside>
+  </div>
+
+  <footer id="site-footer"></footer>
+
+  <script src="https://sinhsac.github.io/data/projects.js"></script>
+  <script src="https://sinhsac.github.io/assets/guide-shell.js"></script>
+</body>
+</html>
