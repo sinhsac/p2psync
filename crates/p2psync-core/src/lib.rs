@@ -11,7 +11,9 @@
 //! - **network** – connection manager + backend trait (libp2p later)
 //! - **sync** – high-level SyncClient
 
+pub mod config;
 pub mod conflict;
+pub mod coordinator;
 pub mod db;
 pub mod error;
 pub mod fs;

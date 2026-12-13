@@ -6,6 +6,7 @@
 //! - NAT: AutoNAT + DCUtR hole punching + Circuit Relay v2 client/server
 //! - Messaging: request-response JSON (`/p2psync/sync/1.0.0`)
 
+use crate::coordinator::{CoordCodec, CoordRequest, CoordResponse, COORD_PROTOCOL};
 use crate::error::{Error, Result};
 use crate::protocol::Message;
 use crate::types::DeviceId;
@@ -19,7 +20,7 @@ use libp2p::{
     autonat, dcutr, identify, mdns, noise, ping, relay, tcp, yamux, Multiaddr, PeerId,
     StreamProtocol, SwarmBuilder,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -191,6 +192,7 @@ const MAX_FRAME_SIZE: u64 = 16 * 1024 * 1024;
 #[allow(unreachable_code)]
 mod behaviour {
     use super::MAX_FRAME_SIZE;
+    use crate::coordinator::CoordCodec;
     use crate::protocol::Message;
     use async_trait::async_trait;
     use futures::prelude::*;
@@ -272,6 +274,7 @@ mod behaviour {
     #[derive(NetworkBehaviour)]
     pub struct P2pBehaviour {
         pub request_response: request_response::Behaviour<SyncCodec>,
+        pub coord: request_response::Behaviour<CoordCodec>,
         pub mdns: Toggle<mdns::tokio::Behaviour>,
         pub identify: identify::Behaviour,
         pub ping: ping::Behaviour,
@@ -289,6 +292,10 @@ mod behaviour {
 }
 
 enum SwarmCommand {
+    ListenOn {
+        addr: Multiaddr,
+        reply: oneshot::Sender<Result<bool>>,
+    },
     Dial {
         addr: Multiaddr,
         reply: oneshot::Sender<Result<PeerId>>,
@@ -297,6 +304,11 @@ enum SwarmCommand {
         peer_id: PeerId,
         msg: Box<Message>,
         reply: oneshot::Sender<Result<Message>>,
+    },
+    SendCoordRequest {
+        peer_id: PeerId,
+        req: Box<CoordRequest>,
+        reply: oneshot::Sender<Result<CoordResponse>>,
     },
     Disconnect {
         peer_id: PeerId,
@@ -345,6 +357,14 @@ impl P2pHandle {
                     [(StreamProtocol::new(SYNC_PROTOCOL), ProtocolSupport::Full)],
                     rr_cfg,
                 );
+                let coord = request_response::Behaviour::<CoordCodec>::new(
+                    [(
+                        StreamProtocol::new(COORD_PROTOCOL),
+                        ProtocolSupport::Outbound,
+                    )],
+                    request_response::Config::default()
+                        .with_request_timeout(Duration::from_secs(30)),
+                );
 
                 let mdns = if mdns_enabled {
                     let b = mdns::tokio::Behaviour::new(
@@ -367,6 +387,7 @@ impl P2pHandle {
 
                 Ok(P2pBehaviour {
                     request_response,
+                    coord,
                     mdns,
                     identify,
                     ping,
@@ -379,10 +400,12 @@ impl P2pHandle {
             .with_swarm_config(|c| c.with_idle_connection_timeout(idle_timeout))
             .build();
 
+        let mut registered_listeners: HashSet<Multiaddr> = HashSet::new();
         for addr in listen_addrs {
             swarm
                 .listen_on(addr.clone())
                 .map_err(|e| Error::Network(format!("Failed to listen on {addr}: {e}")))?;
+            registered_listeners.insert(addr);
         }
 
         let (cmd_tx, mut cmd_rx) = mpsc::channel::<SwarmCommand>(128);
@@ -396,6 +419,10 @@ impl P2pHandle {
         tokio::spawn(async move {
             let mut pending_outbound: HashMap<OutboundRequestId, oneshot::Sender<Result<Message>>> =
                 HashMap::new();
+            let mut pending_coord: HashMap<
+                OutboundRequestId,
+                oneshot::Sender<Result<CoordResponse>>,
+            > = HashMap::new();
             let mut pending_dials: HashMap<PeerId, Vec<oneshot::Sender<Result<PeerId>>>> =
                 HashMap::new();
             let mut pending_addr_dials: Vec<(Option<PeerId>, oneshot::Sender<Result<PeerId>>)> =
@@ -410,6 +437,21 @@ impl P2pHandle {
                     }
                     Some(cmd) = cmd_rx.recv() => {
                         match cmd {
+                            SwarmCommand::ListenOn { addr, reply } => {
+                                if registered_listeners.contains(&addr) {
+                                    let _ = reply.send(Ok(false));
+                                    continue;
+                                }
+                                match swarm.listen_on(addr.clone()) {
+                                    Ok(_) => {
+                                        registered_listeners.insert(addr);
+                                        let _ = reply.send(Ok(true));
+                                    }
+                                    Err(e) => {
+                                        let _ = reply.send(Err(Error::Network(format!("listen_on({addr}) failed: {e}"))));
+                                    }
+                                }
+                            }
                             SwarmCommand::Dial { addr, reply } => {
                                 let target_peer = extract_peer_id(&addr);
                                 if let Some(pid) = target_peer {
@@ -435,6 +477,10 @@ impl P2pHandle {
                             SwarmCommand::SendRequest { peer_id, msg, reply } => {
                                 let req_id = swarm.behaviour_mut().request_response.send_request(&peer_id, *msg);
                                 pending_outbound.insert(req_id, reply);
+                            }
+                            SwarmCommand::SendCoordRequest { peer_id, req, reply } => {
+                                let req_id = swarm.behaviour_mut().coord.send_request(&peer_id, *req);
+                                pending_coord.insert(req_id, reply);
                             }
                             SwarmCommand::Disconnect { peer_id, reply } => {
                                 let res = swarm.disconnect_peer_id(peer_id)
@@ -491,13 +537,20 @@ impl P2pHandle {
                                 }
                             }
                             SwarmEvent::OutgoingConnectionError {
-                                peer_id: Some(pid),
+                                peer_id,
                                 error,
                                 ..
                             } => {
-                                if let Some(waiters) = pending_dials.remove(&pid) {
-                                    let msg = format!("Connection error to {pid}: {error}");
-                                    for w in waiters {
+                                if let Some(pid) = peer_id {
+                                    if let Some(waiters) = pending_dials.remove(&pid) {
+                                        let msg = format!("Connection error to {pid}: {error}");
+                                        for w in waiters {
+                                            let _ = w.send(Err(Error::Network(msg.clone())));
+                                        }
+                                    }
+                                } else if !pending_addr_dials.is_empty() {
+                                    let msg = format!("Connection error: {error}");
+                                    for (_, w) in pending_addr_dials.drain(..) {
                                         let _ = w.send(Err(Error::Network(msg.clone())));
                                     }
                                 }
@@ -568,6 +621,23 @@ impl P2pHandle {
                             )) => {
                                 warn!("Inbound request failure from {peer}: {error}");
                             }
+                            SwarmEvent::Behaviour(P2pBehaviourEvent::Coord(
+                                request_response::Event::Message {
+                                    message: request_response::Message::Response { request_id, response },
+                                    ..
+                                }
+                            )) => {
+                                if let Some(reply) = pending_coord.remove(&request_id) {
+                                    let _ = reply.send(Ok(response));
+                                }
+                            }
+                            SwarmEvent::Behaviour(P2pBehaviourEvent::Coord(
+                                request_response::Event::OutboundFailure { request_id, error, .. }
+                            )) => {
+                                if let Some(reply) = pending_coord.remove(&request_id) {
+                                    let _ = reply.send(Err(Error::Network(format!("Coordinator request failed: {error}"))));
+                                }
+                            }
                             _ => {}
                         }
                     }
@@ -602,6 +672,62 @@ impl P2pHandle {
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
+    }
+
+    /// Dynamically add a listen address (e.g., `/ip4/.../p2p/<server>/p2p-circuit` for Relay reservation).
+    /// Returns `Ok(true)` if newly added, `Ok(false)` if already listening on `addr`.
+    pub async fn listen_on(&self, addr: Multiaddr) -> Result<bool> {
+        let (reply_tx, reply_rx) = oneshot::channel();
+        self.cmd_tx
+            .send(SwarmCommand::ListenOn {
+                addr,
+                reply: reply_tx,
+            })
+            .await
+            .map_err(|_| Error::Network("Swarm task closed".into()))?;
+        reply_rx
+            .await
+            .map_err(|_| Error::Network("ListenOn reply dropped".into()))?
+    }
+
+    /// Wait until a Circuit Relay v2 `/p2p-circuit` listen address is active (or timeout).
+    pub async fn wait_for_relay_listener(&self, timeout: Duration) -> bool {
+        let start = tokio::time::Instant::now();
+        loop {
+            let has_circuit = self
+                .listen_addrs()
+                .iter()
+                .any(|a| a.to_string().contains("/p2p-circuit"));
+            if has_circuit {
+                return true;
+            }
+            if start.elapsed() >= timeout {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    }
+
+    /// Send a coordinator request (`/p2psync/coord/1.0.0`) to `p2psync-server`.
+    pub async fn send_coord_request(
+        &self,
+        server_peer_id: PeerId,
+        req: CoordRequest,
+    ) -> Result<CoordResponse> {
+        let (reply_tx, reply_rx) = oneshot::channel();
+        self.cmd_tx
+            .send(SwarmCommand::SendCoordRequest {
+                peer_id: server_peer_id,
+                req: Box::new(req),
+                reply: reply_tx,
+            })
+            .await
+            .map_err(|_| Error::Network("Swarm task closed".into()))?;
+
+        tokio::time::timeout(Duration::from_secs(30), reply_rx)
+            .await
+            .map_err(|_| Error::Network("Coordinator request timed out".into()))?
+            .map_err(|_| Error::Network("Coordinator response channel dropped".into()))?
     }
 
     /// Dial a peer by Multiaddr (e.g. `/ip4/127.0.0.1/tcp/4001/p2p/<peer_id>`).
@@ -724,10 +850,12 @@ pub async fn spawn_relay_server(
 }
 
 fn extract_peer_id(addr: &Multiaddr) -> Option<PeerId> {
-    addr.iter().find_map(|p| match p {
-        Protocol::P2p(pid) => Some(pid),
-        _ => None,
-    })
+    addr.iter()
+        .filter_map(|p| match p {
+            Protocol::P2p(pid) => Some(pid),
+            _ => None,
+        })
+        .last()
 }
 
 fn now_secs() -> i64 {

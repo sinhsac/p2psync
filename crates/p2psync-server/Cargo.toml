@@ -1,0 +1,22 @@
+[package]
+name = "p2psync-server"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Lightweight WAN coordinator (zero-knowledge discovery) and Circuit Relay v2 server for P2PSync"
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "p2psync-server"
+path = "src/main.rs"
+
+[dependencies]
+p2psync-core = { path = "../p2psync-core" }
+clap = { workspace = true }
+tracing-subscriber = { workspace = true }
+anyhow = { workspace = true }
+tokio = { workspace = true }
+libp2p = { workspace = true }

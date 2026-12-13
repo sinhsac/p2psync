@@ -1,5 +1,5 @@
-# Build multi-platform desktop binaries and attach to GitHub Release.
-# Trigger: push a version tag, e.g. v0.1.0 (or trigger manually via workflow_dispatch)
+# Build multi-platform client (`p2psync`) + server (`p2psync-server`) binaries and attach to GitHub Release.
+# Trigger: push a version tag, e.g. v0.2.0 (or trigger manually via workflow_dispatch)
 name: Release
 
 on:
@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.1.0)"
+        description: "Release tag (e.g. v0.2.0)"
         required: false
-        default: "v0.1.0"
+        default: "v0.2.0"
 
 permissions:
   contents: write
@@ -70,33 +70,37 @@ jobs:
           workspaces: ". -> target"
           key: ${{ matrix.target }}
 
-      - name: Build release binary
+      - name: Build release binaries (client + VPS server)
         shell: bash
         env:
           CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
           AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          P2PSYNC_DEFAULT_SERVER: ${{ vars.P2PSYNC_DEFAULT_SERVER }}
         run: |
-          cargo build --release --locked -p p2psync-cli --target ${{ matrix.target }}
+          cargo build --release --locked -p p2psync-cli -p p2psync-server --target ${{ matrix.target }}
 
       - name: Package artifact
         shell: bash
         run: |
           set -euo pipefail
           EXT="${{ matrix.exe }}"
-          BIN="target/${{ matrix.target }}/release/p2psync${EXT}"
+          CLIENT_BIN="target/${{ matrix.target }}/release/p2psync${EXT}"
+          SERVER_BIN="target/${{ matrix.target }}/release/p2psync-server${EXT}"
           OUT="${{ matrix.artifact }}"
           rm -rf dist
           mkdir -p dist
           cp README.md LICENSE-MIT LICENSE-APACHE dist/
           if [[ "${{ runner.os }}" == "Windows" ]]; then
-            cp "$BIN" "dist/p2psync.exe"
-            (cd dist && 7z a "../${OUT}.zip" "p2psync.exe" README.md LICENSE-MIT LICENSE-APACHE)
+            cp "$CLIENT_BIN" "dist/p2psync.exe"
+            cp "$SERVER_BIN" "dist/p2psync-server.exe"
+            (cd dist && 7z a "../${OUT}.zip" "p2psync.exe" "p2psync-server.exe" README.md LICENSE-MIT LICENSE-APACHE)
             ARCHIVE="${OUT}.zip"
           else
-            cp "$BIN" "dist/p2psync"
-            chmod +x "dist/p2psync"
-            tar -C dist -czf "${OUT}.tar.gz" "p2psync" README.md LICENSE-MIT LICENSE-APACHE
+            cp "$CLIENT_BIN" "dist/p2psync"
+            cp "$SERVER_BIN" "dist/p2psync-server"
+            chmod +x "dist/p2psync" "dist/p2psync-server"
+            tar -C dist -czf "${OUT}.tar.gz" "p2psync" "p2psync-server" README.md LICENSE-MIT LICENSE-APACHE
             ARCHIVE="${OUT}.tar.gz"
           fi
 

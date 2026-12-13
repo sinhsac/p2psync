@@ -1,6 +1,8 @@
 //! Sync engine (Phases 1–4): local indexing, libp2p peer sync, chunked transfer, and conflict handling.
 
+use crate::config::resolve_server_endpoint;
 use crate::conflict::{self, ConflictAction};
+use crate::coordinator::{folder_discovery_token, CoordRequest, CoordResponse, DiscoveredPeer};
 use crate::db::Database;
 use crate::error::{Error, Result};
 use crate::fs::chunker::{self, ChunkStore};
@@ -1489,6 +1491,169 @@ impl SyncClient {
         }
         Ok(dev)
     }
+
+    // -----------------------------------------------------------------------
+    // Zero-config WAN Coordinator & Relay Auto-Discovery
+    // -----------------------------------------------------------------------
+
+    /// Probe a `p2psync-server` endpoint (`"IP:PORT"`, `"DOMAIN:PORT"`, or Multiaddr)
+    /// and return its `CoordResponse::ServerStatus`.
+    pub async fn probe_coordinator_server(
+        &self,
+        p2p: &P2pHandle,
+        server_endpoint: &str,
+    ) -> Result<CoordResponse> {
+        let server_addr = resolve_server_endpoint(server_endpoint).await?;
+        let server_peer_id = p2p.dial(server_addr).await?;
+        p2p.send_coord_request(server_peer_id, CoordRequest::Status)
+            .await
+    }
+
+    /// Connect to a `p2psync-server` VPS using only `IP:PORT` (or `DOMAIN:PORT`),
+    /// optionally reserve an automatic Circuit Relay v2 listener slot for NAT traversal,
+    /// register zero-knowledge folder tokens, and return discovered peers sharing our folders.
+    pub async fn register_and_discover_wan(
+        &self,
+        p2p: &P2pHandle,
+        server_endpoint: &str,
+        reserve_relay: bool,
+    ) -> Result<(PeerId, Vec<DiscoveredPeer>)> {
+        let server_addr = resolve_server_endpoint(server_endpoint).await?;
+        let server_peer_id = p2p.dial(server_addr.clone()).await?;
+
+        let folder_tokens: Vec<String> = self
+            .db
+            .list_folders()?
+            .into_iter()
+            .filter(|f| f.enabled)
+            .map(|f| folder_discovery_token(f.folder_id.as_str()))
+            .collect();
+
+        let server_hint = Some(server_addr.to_string());
+
+        if reserve_relay {
+            let direct_addrs: Vec<String> = p2p
+                .listen_addrs()
+                .into_iter()
+                .map(|a| a.to_string())
+                .filter(|s| !s.contains("/p2p-circuit"))
+                .collect();
+
+            let resp = p2p
+                .send_coord_request(
+                    server_peer_id,
+                    CoordRequest::Announce {
+                        device_id: self.identity.device_id.as_str().to_string(),
+                        device_name: self.identity.device_name.clone(),
+                        folder_tokens,
+                        direct_addrs,
+                        server_addr_hint: server_hint,
+                        ttl_secs: 120,
+                    },
+                )
+                .await?;
+
+            match resp {
+                CoordResponse::AnnounceAck {
+                    relay_listen_addr,
+                    peers,
+                    ..
+                } => {
+                    if let Ok(circuit_ma) = relay_listen_addr.parse::<Multiaddr>() {
+                        if let Ok(newly_added) = p2p.listen_on(circuit_ma).await {
+                            if newly_added {
+                                p2p.wait_for_relay_listener(std::time::Duration::from_secs(2))
+                                    .await;
+                            }
+                        }
+                    }
+                    Ok((server_peer_id, peers))
+                }
+                CoordResponse::Error { message } => {
+                    Err(Error::Protocol(format!("Coordinator error: {message}")))
+                }
+                other => Err(Error::Protocol(format!(
+                    "Unexpected coordinator response: {:?}",
+                    other
+                ))),
+            }
+        } else {
+            let resp = p2p
+                .send_coord_request(
+                    server_peer_id,
+                    CoordRequest::Lookup {
+                        folder_tokens,
+                        server_addr_hint: server_hint,
+                    },
+                )
+                .await?;
+            match resp {
+                CoordResponse::LookupAck { peers, .. } => Ok((server_peer_id, peers)),
+                CoordResponse::Error { message } => Err(Error::Protocol(format!(
+                    "Coordinator lookup error: {message}"
+                ))),
+                other => Err(Error::Protocol(format!(
+                    "Unexpected coordinator lookup response: {:?}",
+                    other
+                ))),
+            }
+        }
+    }
+
+    /// Discover all online peers sharing our folders via `p2psync-server`, connect to each
+    /// (trying direct addresses first, then automatic Circuit Relay v2 fallback), and run
+    /// bidirectional synchronization.
+    pub async fn sync_via_coordinator(
+        &self,
+        p2p: &P2pHandle,
+        server_endpoint: &str,
+        folder_filter: Option<&str>,
+    ) -> Result<Vec<SyncReport>> {
+        let (_server_pid, discovered) = self
+            .register_and_discover_wan(p2p, server_endpoint, true)
+            .await?;
+
+        let mut reports = Vec::new();
+        for peer in discovered {
+            let Ok(target_pid) = peer.peer_id.parse::<PeerId>() else {
+                continue;
+            };
+            if target_pid == p2p.local_peer_id() {
+                continue;
+            }
+
+            let mut connected = false;
+            for addr_str in &peer.addresses {
+                let Ok(ma) = addr_str.parse::<Multiaddr>() else {
+                    continue;
+                };
+                match p2p.dial(ma.clone()).await {
+                    Ok(_) => {
+                        connected = true;
+                        break;
+                    }
+                    Err(e) => {
+                        debug!("Failed candidate address {} for {}: {}", ma, target_pid, e);
+                    }
+                }
+            }
+
+            if !connected {
+                warn!(
+                    "Could not reach discovered peer {} ({}) via any address",
+                    peer.device_name, peer.peer_id
+                );
+                continue;
+            }
+
+            match self.sync_with_peer(p2p, target_pid, folder_filter).await {
+                Ok(rep) => reports.push(rep),
+                Err(e) => warn!("Sync failed with discovered peer {}: {}", target_pid, e),
+            }
+        }
+
+        Ok(reports)
+    }
 }
 
 /// Validate a relative path from a peer and resolve it strictly within `folder_root`.
@@ -1793,5 +1958,100 @@ mod tests {
         p2p_a.shutdown().await;
         p2p_b.shutdown().await;
         p2p_c.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn wan_two_peers_auto_discover_and_relay_sync_via_server_ip_port() {
+        use crate::coordinator::{spawn_coordinator_server, CoordinatorServerConfig};
+        use libp2p::core::multiaddr::Protocol;
+
+        // 1. Start p2psync-server on ephemeral localhost TCP port (simulating VPS)
+        let server_dir = TempDir::new().unwrap();
+        let server_id = DeviceIdentity::load_or_create(server_dir.path(), "vps-coord").unwrap();
+        let server_kp = server_id.libp2p_keypair().unwrap();
+        let server = spawn_coordinator_server(
+            server_kp,
+            CoordinatorServerConfig {
+                listen_addrs: vec!["/ip4/127.0.0.1/tcp/0".parse().unwrap()],
+                public_host: Some("127.0.0.1".into()),
+                public_port: 0,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+
+        let srv_addrs = server.wait_for_listen_addrs(Duration::from_secs(5)).await;
+        assert!(!srv_addrs.is_empty());
+        let srv_port = srv_addrs[0]
+            .iter()
+            .find_map(|p| match p {
+                Protocol::Tcp(port) => Some(port),
+                _ => None,
+            })
+            .unwrap();
+
+        // Notice: clients ONLY know "127.0.0.1:<port>" — NO server PeerId, NO Multiaddr!
+        let vps_endpoint = format!("127.0.0.1:{srv_port}");
+
+        // 2. Create two isolated clients behind simulated strict NAT (ZERO inbound listen ports!)
+        let dir_a = TempDir::new().unwrap();
+        let dir_b = TempDir::new().unwrap();
+        let sync_a = dir_a.path().join("wan_folder");
+        let sync_b = dir_b.path().join("wan_folder");
+
+        let client_a = SyncClient::new(&dir_a.path().join("data"), "home-linux")
+            .unwrap()
+            .with_auto_trust(true);
+        let client_b = SyncClient::new(&dir_b.path().join("data"), "roaming-win")
+            .unwrap()
+            .with_auto_trust(true);
+
+        let shared_fid = client_a.add_folder("docs", &sync_a).unwrap();
+        client_b.join_folder(shared_fid, "docs", &sync_b).unwrap();
+
+        std::fs::write(sync_a.join("from_linux.txt"), b"hello over WAN relay!").unwrap();
+        std::fs::write(
+            sync_b.join("from_windows.txt"),
+            b"reply from Windows CGNAT!",
+        )
+        .unwrap();
+
+        let nat_cfg = NetworkConfig {
+            enable_mdns: false,
+            ..Default::default()
+        };
+        // Both peers pass vec![] for listen_addrs -> zero direct inbound ports!
+        let p2p_a = client_a.start_p2p(nat_cfg.clone(), vec![]).await.unwrap();
+        let p2p_b = client_b.start_p2p(nat_cfg, vec![]).await.unwrap();
+
+        // Peer A registers on VPS & reserves automatic /p2p-circuit slot
+        let (_, initial_peers) = client_a
+            .register_and_discover_wan(&p2p_a, &vps_endpoint, true)
+            .await
+            .unwrap();
+        assert!(initial_peers.is_empty());
+
+        // Peer B only knows vps_endpoint ("127.0.0.1:<port>") -> auto-discovers Peer A & syncs over relay!
+        let reports = client_b
+            .sync_via_coordinator(&p2p_b, &vps_endpoint, None)
+            .await
+            .unwrap();
+        assert_eq!(reports.len(), 1);
+        assert_eq!(reports[0].files_pulled, 1);
+        assert_eq!(reports[0].files_pushed, 1);
+
+        assert_eq!(
+            std::fs::read(sync_b.join("from_linux.txt")).unwrap(),
+            b"hello over WAN relay!"
+        );
+        assert_eq!(
+            std::fs::read(sync_a.join("from_windows.txt")).unwrap(),
+            b"reply from Windows CGNAT!"
+        );
+
+        p2p_a.shutdown().await;
+        p2p_b.shutdown().await;
+        server.shutdown().await;
     }
 }

@@ -1,15 +1,20 @@
 //! P2PSync CLI – Decentralized P2P Folder Synchronization
 //!
-//! Commands for identity, folder management, incremental scanning, peer trust,
-//! conflict resolution, one-shot P2P sync, continuous sync daemon, and relay node.
+//! Commands for identity, folder management, WAN coordinator server configuration,
+//! incremental scanning, peer trust, conflict resolution, zero-PeerId WAN/LAN sync,
+//! continuous sync daemon, and combined coordinator/relay node.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use clap::{Parser, Subcommand};
 use libp2p::Multiaddr;
+use p2psync_core::config::{
+    normalize_host_port, resolve_server_endpoint, ClientConfig, DEFAULT_SERVER_PORT,
+};
+use p2psync_core::coordinator::{spawn_coordinator_server, CoordResponse, CoordinatorServerConfig};
 use p2psync_core::fs::hasher::hash_to_hex;
 use p2psync_core::identity::default_data_dir;
-use p2psync_core::network::{spawn_relay_server, ConnState, NetworkConfig};
-use p2psync_core::sync::SyncClient;
+use p2psync_core::network::{ConnState, NetworkConfig};
+use p2psync_core::sync::{SyncClient, SyncReport};
 use p2psync_core::{ConflictStatus, FolderId};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -23,7 +28,7 @@ use tracing_subscriber::EnvFilter;
 )]
 #[command(version)]
 struct Cli {
-    /// Data directory for identity, chunk cache, and local SQLite database
+    /// Data directory for identity, config, chunk cache, and local SQLite database
     #[arg(long, global = true, env = "P2PSYNC_DATA_DIR")]
     data_dir: Option<PathBuf>,
 
@@ -37,8 +42,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Show device identity, peer count, conflicts, and folder status
+    /// Show device identity, WAN server config, peer count, conflicts, and folder status
     Status,
+
+    /// Configure WAN coordinator/relay server (`IP:PORT` or `DOMAIN:PORT`) and preferences
+    Config {
+        #[command(subcommand)]
+        action: ConfigCmd,
+    },
 
     /// Initialize or display device cryptographic identity
     Identity {
@@ -76,21 +87,26 @@ enum Commands {
         action: ConflictCmd,
     },
 
-    /// Connect to a remote peer Multiaddr and run bidirectional sync
+    /// Run bidirectional sync (auto-discovers peers via WAN server if no peer address is given)
     Sync {
-        /// Remote peer Multiaddr (e.g. /ip4/192.168.1.10/tcp/4001/p2p/12D3KooW...)
-        peer_addr: String,
+        /// Optional direct peer address (`IP:PORT` or `/ip4/.../p2p/...`).
+        /// Omit to auto-discover peers via the configured WAN coordinator server!
+        peer_addr: Option<String>,
+
+        /// Override WAN coordinator server (`IP:PORT` or `DOMAIN:PORT`)
+        #[arg(long = "server")]
+        servers: Vec<String>,
 
         /// Optional folder ID or name filter (syncs all shared folders if omitted)
         #[arg(long)]
         folder: Option<String>,
 
-        /// Automatically trust the remote peer during handshake
+        /// Automatically trust remote peers during handshake
         #[arg(long)]
         auto_trust: bool,
     },
 
-    /// Run continuous P2P sync daemon (TCP + QUIC + mDNS + periodic scan & sync)
+    /// Run continuous P2P sync daemon (WAN server auto-discovery + Relay + LAN mDNS)
     Daemon {
         /// Listen Multiaddrs (can be passed multiple times)
         #[arg(
@@ -102,15 +118,23 @@ enum Commands {
         )]
         listen: Vec<String>,
 
-        /// Optional peer Multiaddrs to dial on startup
+        /// WAN coordinator/relay server(s) (`IP:PORT` or `DOMAIN:PORT`), overrides saved config
+        #[arg(long = "server")]
+        servers: Vec<String>,
+
+        /// Disable connecting to any WAN coordinator server (LAN/direct mode only)
+        #[arg(long)]
+        no_server: bool,
+
+        /// Optional direct peer addresses (`IP:PORT` or Multiaddr) to dial on startup
         #[arg(long = "peer")]
         peers: Vec<String>,
 
-        /// Periodic scan & sync interval in seconds
+        /// Periodic scan, WAN discovery & sync interval in seconds
         #[arg(long, default_value_t = 15)]
         interval: u64,
 
-        /// Automatically trust newly discovered/connecting peers (convenient on trusted LAN)
+        /// Automatically trust newly discovered/connecting peers
         #[arg(long)]
         auto_trust: bool,
 
@@ -119,17 +143,37 @@ enum Commands {
         no_mdns: bool,
     },
 
-    /// Run a standalone Circuit Relay v2 server for NAT traversal
+    /// Run an embedded WAN coordinator & Circuit Relay v2 server (same as `p2psync-server`)
     Relay {
-        /// Listen Multiaddrs for the relay server
-        #[arg(
-            long = "listen",
-            default_values_t = vec![
-                "/ip4/0.0.0.0/tcp/4001".to_string(),
-                "/ip4/0.0.0.0/udp/4001/quic-v1".to_string()
-            ]
-        )]
+        /// Port to listen on (TCP + UDP/QUIC)
+        #[arg(short, long, default_value_t = DEFAULT_SERVER_PORT)]
+        port: u16,
+
+        /// Optional public IP or domain name of this VPS
+        #[arg(long)]
+        public_host: Option<String>,
+
+        /// Custom listen Multiaddrs (overrides --port if provided)
+        #[arg(long = "listen")]
         listen: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum ConfigCmd {
+    /// Show current WAN coordinator server and client settings
+    Show,
+    /// Set the WAN coordinator/relay VPS address (e.g. `203.0.113.10:4001` or `sync.example.com`)
+    SetServer {
+        /// Server IP:PORT or DOMAIN[:PORT] (defaults to port 4001 if omitted)
+        server: String,
+    },
+    /// Clear custom server config (reverts to built-in default server)
+    ClearServer,
+    /// Test connectivity and status of a `p2psync-server` VPS
+    TestServer {
+        /// Optional server `IP:PORT` or `DOMAIN[:PORT]` (uses saved/default server if omitted)
+        server: Option<String>,
     },
 }
 
@@ -208,6 +252,7 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
     let data_dir = cli.data_dir.unwrap_or_else(default_data_dir);
 
+    let mut client_cfg = ClientConfig::load(&data_dir).unwrap_or_default();
     let client =
         SyncClient::new(&data_dir, &cli.device_name).context("Failed to initialize SyncClient")?;
 
@@ -220,6 +265,12 @@ async fn main() -> Result<()> {
                 .into_iter()
                 .filter(|c| c.status == ConflictStatus::Open)
                 .count();
+            let servers = client_cfg.effective_servers(&[]);
+            let server_display = if servers.is_empty() {
+                "none configured (LAN mDNS / direct mode)".to_string()
+            } else {
+                servers.join(", ")
+            };
 
             println!("P2PSync Status");
             println!("==============");
@@ -227,6 +278,7 @@ async fn main() -> Result<()> {
             println!("Device Name   : {}", status.device_name);
             println!("libp2p Peer ID: {}", peer_id);
             println!("Data Dir      : {}", data_dir.display());
+            println!("WAN Server    : {}", server_display);
             println!("Trusted Peers : {}", status.connected_peers);
             println!("Open Conflicts: {}", open_conflicts);
             println!();
@@ -244,6 +296,93 @@ async fn main() -> Result<()> {
                 }
             }
         }
+
+        Commands::Config { action } => match action {
+            ConfigCmd::Show => {
+                let effective = client_cfg.effective_servers(&[]);
+                println!("P2PSync Client Configuration");
+                println!("============================");
+                println!("Config File   : {}", data_dir.join("config.json").display());
+                println!(
+                    "Saved Servers : {}",
+                    if client_cfg.coordinator_servers.is_empty() {
+                        "(using default)".to_string()
+                    } else {
+                        client_cfg.coordinator_servers.join(", ")
+                    }
+                );
+                println!(
+                    "Active Servers: {}",
+                    if effective.is_empty() {
+                        "(none)".to_string()
+                    } else {
+                        effective.join(", ")
+                    }
+                );
+                println!("Auto-Trust    : {}", client_cfg.auto_trust);
+            }
+            ConfigCmd::SetServer { server } => {
+                let normalized = normalize_host_port(&server);
+                // Validate format/DNS resolution upfront so typos are caught immediately
+                let resolved = resolve_server_endpoint(&normalized).await?;
+                client_cfg.coordinator_servers = vec![normalized.clone()];
+                client_cfg.save(&data_dir)?;
+                println!("Saved WAN coordinator server: {}", normalized);
+                println!("  Resolved Multiaddr: {}", resolved);
+                println!();
+                println!("Tip: Run `p2psync config test-server` to verify VPS connectivity.");
+            }
+            ConfigCmd::ClearServer => {
+                client_cfg.coordinator_servers.clear();
+                client_cfg.save(&data_dir)?;
+                println!("Cleared custom server setting (reverted to built-in default).");
+            }
+            ConfigCmd::TestServer { server } => {
+                let target = match server {
+                    Some(s) => normalize_host_port(&s),
+                    None => client_cfg
+                        .effective_servers(&[])
+                        .into_iter()
+                        .next()
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "No server configured. Pass `p2psync config test-server <IP:PORT>` or run `p2psync config set-server <IP:PORT>` first."
+                            )
+                        })?,
+                };
+
+                let p2p = client
+                    .start_p2p(
+                        NetworkConfig {
+                            enable_mdns: false,
+                            ..Default::default()
+                        },
+                        vec![],
+                    )
+                    .await?;
+
+                println!("Connecting to p2psync-server at {} ...", target);
+                let resp = client.probe_coordinator_server(&p2p, &target).await?;
+                match resp {
+                    CoordResponse::ServerStatus {
+                        server_peer_id,
+                        version,
+                        online_peers,
+                        active_groups,
+                        uptime_secs,
+                    } => {
+                        println!("Connected successfully!");
+                        println!("  Server Peer ID : {}", server_peer_id);
+                        println!("  Server Version : {}", version);
+                        println!("  Uptime         : {}s", uptime_secs);
+                        println!("  Online Devices : {}", online_peers);
+                        println!("  Active Folders : {}", active_groups);
+                    }
+                    other => println!("Received response: {:?}", other),
+                }
+                p2p.shutdown().await;
+            }
+        },
 
         Commands::Identity { action } => match action.unwrap_or(IdentityCmd::Show) {
             IdentityCmd::Show => {
@@ -269,10 +408,9 @@ async fn main() -> Result<()> {
                 println!("  Path     : {}", abs.display());
                 println!();
                 println!(
-                    "Share this Folder ID with other devices: `p2psync folder join {} {} <local-path>`",
+                    "On your other devices, run: `p2psync folder join {} {} <local-path>`",
                     id, name
                 );
-                println!("Run `p2psync scan {}` to index files.", id);
             }
             FolderCmd::Join {
                 folder_id,
@@ -412,14 +550,12 @@ async fn main() -> Result<()> {
 
         Commands::Sync {
             peer_addr,
+            servers,
             folder,
             auto_trust,
         } => {
-            let client = client.with_auto_trust(auto_trust);
-            let addr: Multiaddr = peer_addr
-                .parse()
-                .with_context(|| format!("Invalid Multiaddr: {}", peer_addr))?;
-
+            let trust = auto_trust || client_cfg.auto_trust;
+            let client = client.with_auto_trust(trust);
             let cfg = NetworkConfig {
                 enable_mdns: false,
                 ..Default::default()
@@ -428,42 +564,71 @@ async fn main() -> Result<()> {
                 .start_p2p(cfg, vec!["/ip4/0.0.0.0/tcp/0".parse()?])
                 .await?;
 
-            println!("Dialing {} ...", addr);
-            let remote_peer = p2p.dial(addr).await?;
-            println!(
-                "Connected to peer {}. Starting bidirectional sync...",
-                remote_peer
-            );
+            if let Some(direct_target) = peer_addr {
+                let addr = resolve_server_endpoint(&direct_target)
+                    .await
+                    .with_context(|| format!("Invalid peer address: {}", direct_target))?;
+                println!("Dialing {} ...", addr);
+                let remote_peer = p2p.dial(addr).await?;
+                println!(
+                    "Connected to peer {}. Starting bidirectional sync...",
+                    remote_peer
+                );
+                let report = client
+                    .sync_with_peer(&p2p, remote_peer, folder.as_deref())
+                    .await?;
+                print_sync_report(&report);
+            } else {
+                let active_servers = client_cfg.effective_servers(&servers);
+                if active_servers.is_empty() {
+                    p2p.shutdown().await;
+                    bail!(
+                        "No peer address given and no WAN coordinator server configured.\n\
+                         Either configure your VPS once with:\n\
+                         `p2psync config set-server <VPS_IP:PORT>`\n\
+                         or pass a direct peer address: `p2psync sync <IP:PORT>`"
+                    );
+                }
 
-            let report = client
-                .sync_with_peer(&p2p, remote_peer, folder.as_deref())
-                .await?;
+                // Scan folders before announcing/syncing
+                for f in client.list_folders()?.into_iter().filter(|f| f.enabled) {
+                    let _ = client.scan_folder(f.folder_id.as_str());
+                }
 
-            println!();
-            println!("Sync Report");
-            println!("===========");
-            println!(
-                "Remote Device     : {} ({})",
-                report.remote_device_name, report.remote_device_id
-            );
-            println!("Folders Synced    : {}", report.folders_synced);
-            println!("Folders Skipped   : {}", report.folders_skipped);
-            println!("Files Pulled      : {}", report.files_pulled);
-            println!("Files Pushed      : {}", report.files_pushed);
-            println!("Deletions Applied : {}", report.tombstones_applied);
-            println!("Conflicts Created : {}", report.conflicts_created);
+                let mut total_reports = 0usize;
+                for srv in &active_servers {
+                    println!("Discovering peers via WAN server {} ...", srv);
+                    let reports = client
+                        .sync_via_coordinator(&p2p, srv, folder.as_deref())
+                        .await?;
+                    if reports.is_empty() {
+                        println!("No online peers currently sharing your folders on {}.", srv);
+                    } else {
+                        for rep in &reports {
+                            print_sync_report(rep);
+                            total_reports += 1;
+                        }
+                    }
+                }
+                if total_reports > 0 {
+                    println!("\nSynced with {} peer(s).", total_reports);
+                }
+            }
 
             p2p.shutdown().await;
         }
 
         Commands::Daemon {
             listen,
+            servers,
+            no_server,
             peers,
             interval,
             auto_trust,
             no_mdns,
         } => {
-            let client = client.with_auto_trust(auto_trust);
+            let trust = auto_trust || client_cfg.auto_trust;
+            let client = client.with_auto_trust(trust);
             let mut listen_addrs = Vec::with_capacity(listen.len());
             for a in &listen {
                 listen_addrs.push(
@@ -471,6 +636,12 @@ async fn main() -> Result<()> {
                         .with_context(|| format!("Invalid listen Multiaddr: {}", a))?,
                 );
             }
+
+            let active_servers = if no_server {
+                Vec::new()
+            } else {
+                client_cfg.effective_servers(&servers)
+            };
 
             let cfg = NetworkConfig {
                 enable_mdns: !no_mdns,
@@ -485,12 +656,20 @@ async fn main() -> Result<()> {
             println!("Device Name   : {}", client.device_name());
             println!("libp2p Peer ID: {}", p2p.local_peer_id());
             println!(
+                "WAN Server(s) : {}",
+                if active_servers.is_empty() {
+                    "none (LAN / direct only)".to_string()
+                } else {
+                    active_servers.join(", ")
+                }
+            );
+            println!(
                 "mDNS Discovery: {}",
                 if no_mdns { "disabled" } else { "enabled" }
             );
             println!(
                 "Auto-Trust    : {}",
-                if auto_trust { "enabled" } else { "disabled" }
+                if trust { "enabled" } else { "disabled" }
             );
             println!("Listen Addresses:");
             for addr in &bound {
@@ -498,13 +677,37 @@ async fn main() -> Result<()> {
             }
             println!();
 
+            // Initial folder scan
+            if let Ok(folders) = client.list_folders() {
+                for f in folders.iter().filter(|f| f.enabled) {
+                    let _ = client.scan_folder(f.folder_id.as_str());
+                }
+            }
+
+            // Connect to WAN coordinator server(s) immediately on startup
+            let mut server_peer_ids = Vec::new();
+            for srv in &active_servers {
+                match client.register_and_discover_wan(&p2p, srv, true).await {
+                    Ok((srv_pid, found)) => {
+                        server_peer_ids.push(srv_pid);
+                        println!(
+                            "Registered with WAN server {} (Relay active, {} matching peer(s) online)",
+                            srv,
+                            found.len()
+                        );
+                    }
+                    Err(e) => eprintln!("Warning: failed to reach WAN server {}: {}", srv, e),
+                }
+            }
+
+            // Dial any explicit bootstrap peers
             for peer_str in &peers {
-                match peer_str.parse::<Multiaddr>() {
+                match resolve_server_endpoint(peer_str).await {
                     Ok(addr) => match p2p.dial(addr.clone()).await {
-                        Ok(pid) => println!("Connected to bootstrap peer {} ({})", pid, addr),
+                        Ok(pid) => println!("Connected to peer {} ({})", pid, addr),
                         Err(e) => eprintln!("Warning: failed to dial {}: {}", addr, e),
                     },
-                    Err(e) => eprintln!("Warning: invalid peer multiaddr '{}': {}", peer_str, e),
+                    Err(e) => eprintln!("Warning: invalid peer address '{}': {}", peer_str, e),
                 }
             }
 
@@ -525,10 +728,23 @@ async fn main() -> Result<()> {
                             }
                         }
 
+                        // 1. WAN discovery & relayed/direct sync via configured p2psync-server(s)
+                        for srv in &active_servers {
+                            if let Ok(reports) = client.sync_via_coordinator(&p2p, srv, None).await {
+                                for rep in reports {
+                                    log_daemon_sync_if_active(&rep);
+                                }
+                            }
+                        }
+
+                        // 2. LAN mDNS / direct peers sync (skipping coordinator server PeerIds)
                         for peer_info in p2p.list_peers() {
                             let Ok(pid) = peer_info.peer_id.parse() else {
                                 continue;
                             };
+                            if server_peer_ids.contains(&pid) {
+                                continue;
+                            }
                             if peer_info.state != ConnState::Connected {
                                 if let Some(first_addr) = peer_info.addresses.first() {
                                     if let Ok(mut ma) = first_addr.parse::<Multiaddr>() {
@@ -542,20 +758,7 @@ async fn main() -> Result<()> {
                                 }
                             }
                             if let Ok(rep) = client.sync_with_peer(&p2p, pid, None).await {
-                                if rep.files_pulled > 0
-                                    || rep.files_pushed > 0
-                                    || rep.tombstones_applied > 0
-                                    || rep.conflicts_created > 0
-                                {
-                                    println!(
-                                        "[sync {}] pulled={} pushed={} deleted={} conflicts={}",
-                                        rep.remote_device_name,
-                                        rep.files_pulled,
-                                        rep.files_pushed,
-                                        rep.tombstones_applied,
-                                        rep.conflicts_created
-                                    );
-                                }
+                                log_daemon_sync_if_active(&rep);
                             }
                         }
                     }
@@ -563,31 +766,91 @@ async fn main() -> Result<()> {
             }
         }
 
-        Commands::Relay { listen } => {
-            let mut listen_addrs = Vec::with_capacity(listen.len());
-            for a in &listen {
-                listen_addrs.push(
-                    a.parse::<Multiaddr>()
-                        .map_err(|e| anyhow!("Invalid listen Multiaddr '{}': {}", a, e))?,
-                );
-            }
-            let keypair = client.identity().libp2p_keypair()?;
-            let (peer_id, bound_addrs, stop_tx) = spawn_relay_server(keypair, listen_addrs).await?;
-            tokio::time::sleep(Duration::from_millis(250)).await;
+        Commands::Relay {
+            port,
+            public_host,
+            listen,
+        } => {
+            let listen_addrs = if listen.is_empty() {
+                vec![
+                    format!("/ip4/0.0.0.0/tcp/{port}").parse()?,
+                    format!("/ip4/0.0.0.0/udp/{port}/quic-v1").parse()?,
+                ]
+            } else {
+                let mut v = Vec::with_capacity(listen.len());
+                for a in &listen {
+                    v.push(
+                        a.parse::<Multiaddr>()
+                            .map_err(|e| anyhow!("Invalid listen Multiaddr '{}': {}", a, e))?,
+                    );
+                }
+                v
+            };
 
-            println!("P2PSync Circuit Relay v2 Server");
-            println!("===============================");
-            println!("Relay Peer ID: {}", peer_id);
-            for addr in bound_addrs.lock().unwrap().iter() {
-                println!("  {}/p2p/{}", addr, peer_id);
+            let keypair = client.identity().libp2p_keypair()?;
+            let server = spawn_coordinator_server(
+                keypair,
+                CoordinatorServerConfig {
+                    listen_addrs,
+                    public_host: public_host.clone(),
+                    public_port: port,
+                    ..Default::default()
+                },
+            )
+            .await?;
+            let bound = server.wait_for_listen_addrs(Duration::from_secs(3)).await;
+
+            println!("P2PSync WAN Coordinator & Circuit Relay v2 Server");
+            println!("=================================================");
+            println!("Server Peer ID: {}", server.peer_id);
+            for addr in &bound {
+                println!("  {}/p2p/{}", addr, server.peer_id);
             }
+            println!(
+                "Clients can connect with: `p2psync config set-server {}:{}`",
+                public_host.as_deref().unwrap_or("<VPS_IP>"),
+                port
+            );
             println!("Press Ctrl+C to stop.");
 
             tokio::signal::ctrl_c().await?;
-            let _ = stop_tx.send(()).await;
-            println!("\nRelay stopped.");
+            server.shutdown().await;
+            println!("\nServer stopped.");
         }
     }
 
     Ok(())
+}
+
+fn print_sync_report(report: &SyncReport) {
+    println!();
+    println!("Sync Report");
+    println!("===========");
+    println!(
+        "Remote Device     : {} ({})",
+        report.remote_device_name, report.remote_device_id
+    );
+    println!("Folders Synced    : {}", report.folders_synced);
+    println!("Folders Skipped   : {}", report.folders_skipped);
+    println!("Files Pulled      : {}", report.files_pulled);
+    println!("Files Pushed      : {}", report.files_pushed);
+    println!("Deletions Applied : {}", report.tombstones_applied);
+    println!("Conflicts Created : {}", report.conflicts_created);
+}
+
+fn log_daemon_sync_if_active(rep: &SyncReport) {
+    if rep.files_pulled > 0
+        || rep.files_pushed > 0
+        || rep.tombstones_applied > 0
+        || rep.conflicts_created > 0
+    {
+        println!(
+            "[sync {}] pulled={} pushed={} deleted={} conflicts={}",
+            rep.remote_device_name,
+            rep.files_pulled,
+            rep.files_pushed,
+            rep.tombstones_applied,
+            rep.conflicts_created
+        );
+    }
 }
