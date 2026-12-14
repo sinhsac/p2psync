@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>P2PSync — Hướng Dẫn Đồng Bộ Thư Mục P2P Mã Hóa Ngang Hàng (Windows, Linux, macOS)</title>
-  <meta name="description" content="Hướng dẫn sử dụng P2PSync (v0.3.0) cho người dùng cuối: đồng bộ file &amp; thư mục ngang hàng (P2P) mã hóa đầu-cuối giữa Windows, Linux và macOS không cần lưu trữ đám mây, có biểu tượng khay hệ thống (systray), tự khởi động cùng OS, tự tìm nhau trên LAN (mDNS) và xuyên NAT trên Internet (WAN) mặc định qua sync.hotrogiaiphapso.info:4001." />
+  <meta name="description" content="Hướng dẫn sử dụng P2PSync (v0.4.0) cho người dùng cuối: đồng bộ file &amp; thư mục ngang hàng (P2P) mã hóa đầu-cuối giữa Windows, Linux, macOS và Android không cần lưu trữ đám mây, có biểu tượng khay hệ thống (systray), tự khởi động cùng OS, tự tìm nhau trên LAN (mDNS) và xuyên NAT trên Internet (WAN) mặc định qua sync.hotrogiaiphapso.info:4001." />
   <meta name="author" content="Sac (sinhsac)" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#0F766E" />
@@ -41,7 +41,7 @@
         "name": "P2PSync",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Windows, Linux, macOS",
-        "softwareVersion": "0.3.0",
+        "softwareVersion": "0.4.0",
         "inLanguage": ["vi", "en"],
         "url": "https://sinhsac.github.io/p2psync/",
         "codeRepository": "https://github.com/sinhsac/p2psync",
@@ -143,8 +143,8 @@
           Đồng bộ thư mục <strong>trực tiếp giữa các máy tính Windows, Linux và macOS</strong> mà không cần tải dữ liệu riêng tư lên Google Drive, Dropbox hay OneDrive. Không giới hạn dung lượng, mã hóa đầu-cuối bằng <strong>Rust + libp2p (QUIC)</strong>, tự thấy nhau trong mạng <strong>Wi-Fi/LAN</strong> và tự động kết nối xuyên <strong>Internet (WAN / 4G)</strong> mà không cần mở port modem.
         </p>
         <div class="doc-badges">
-          <span class="pill">v0.3.0 Release</span>
-          <span class="pill">Windows · Linux · macOS</span>
+          <span class="pill">v0.4.0 Release</span>
+          <span class="pill">Windows · Linux · macOS · Android</span>
           <span class="pill">WAN: sync.hotrogiaiphapso.info</span>
           <span class="pill">Rust + libp2p QUIC</span>
           <span class="pill">FastCDC + BLAKE3</span>
@@ -153,7 +153,7 @@
         </div>
         <div class="doc-hero-actions">
           <a class="btn btn-primary" href="#tai-va-cai-dat">Tải Về &amp; Bắt Đầu Ngay ↓</a>
-          <a class="btn" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">Tải Bản Mới Nhất (v0.3.0) ↗</a>
+          <a class="btn" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">Tải Bản Mới Nhất (v0.4.0) ↗</a>
           <a class="btn" href="https://github.com/sinhsac/p2psync" target="_blank" rel="noopener">Mã Nguồn GitHub ↗</a>
           <a class="btn" href="en.html">🇬🇧 English Guide →</a>
         </div>
@@ -191,7 +191,7 @@
 
         <h2 id="tai-va-cai-dat">Bước 1: Tải về theo hệ điều hành</h2>
         <p>
-          Tải gói nén phù hợp với máy tính của bạn từ trang <a href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">GitHub Releases (v0.3.0)</a>. Bên trong mỗi gói nén đã có sẵn <strong>2 file chạy</strong>: <code>p2psync</code> (dùng cho máy cá nhân — đã cấu hình sẵn máy chủ kết nối WAN mặc định <code>sync.hotrogiaiphapso.info:4001</code>) và <code>p2psync-server</code> (chỉ dùng nếu bạn muốn tự dựng trạm điều phối trên VPS riêng).
+          Tải gói nén phù hợp với máy tính hoặc điện thoại của bạn từ trang <a href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">GitHub Releases (v0.4.0)</a>. Bên trong mỗi gói máy tính đã có sẵn <strong>2 file chạy</strong>: <code>p2psync</code> (dùng cho máy cá nhân — đã cấu hình sẵn máy chủ kết nối WAN mặc định <code>sync.hotrogiaiphapso.info:4001</code>) và <code>p2psync-server</code> (chỉ dùng nếu bạn muốn tự dựng trạm điều phối trên VPS riêng). Với Android, cài trực tiếp file <code>p2psync-android.apk</code>.
         </p>
 
         <table>
@@ -199,7 +199,7 @@
             <tr>
               <th>Hệ điều hành</th>
               <th>Loại chip</th>
-              <th>Gói tải trực tiếp (v0.3.0)</th>
+              <th>Gói tải trực tiếp (v0.4.0)</th>
               <th>File bên trong</th>
             </tr>
           </thead>
@@ -239,6 +239,12 @@
               <td>Raspberry Pi 4/5, ARM VPS</td>
               <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-arm64.tar.gz"><code>p2psync-linux-arm64.tar.gz</code></a></td>
               <td><code>p2psync</code>, <code>p2psync-server</code></td>
+            </tr>
+            <tr>
+              <td><strong>Android 8.0+</strong></td>
+              <td>ARM64 / ARMv7 / x86_64</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-android.apk"><code>p2psync-android.apk</code></a></td>
+              <td>Ứng dụng Android (ForegroundService + Boot Auto-Start)</td>
             </tr>
           </tbody>
         </table>

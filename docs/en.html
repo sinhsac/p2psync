@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>P2PSync — End-User &amp; Self-Hosting Guide for Decentralized P2P Folder Sync</title>
-  <meta name="description" content="Complete end-user and VPS self-hosting guide for P2PSync (v0.3.0): end-to-end encrypted peer-to-peer folder synchronization across Windows, Linux, and macOS in Rust with system tray, OS auto-start, libp2p QUIC, FastCDC deduplication, BLAKE3 verification, LAN mDNS, and built-in WAN NAT traversal via sync.hotrogiaiphapso.info:4001." />
+  <meta name="description" content="Complete end-user and VPS self-hosting guide for P2PSync (v0.4.0): end-to-end encrypted peer-to-peer folder synchronization across Windows, Linux, macOS, and Android in Rust with system tray, OS auto-start, libp2p QUIC, FastCDC deduplication, BLAKE3 verification, LAN mDNS, and built-in WAN NAT traversal via sync.hotrogiaiphapso.info:4001." />
   <meta name="author" content="Sac (sinhsac)" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#0F766E" />
@@ -40,7 +40,7 @@
         "name": "P2PSync",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Windows, Linux, macOS",
-        "softwareVersion": "0.3.0",
+        "softwareVersion": "0.4.0",
         "inLanguage": ["en", "vi"],
         "url": "https://sinhsac.github.io/p2psync/en.html",
         "codeRepository": "https://github.com/sinhsac/p2psync",
@@ -105,8 +105,8 @@
           Synchronize folders <strong>directly across Windows, Linux, and macOS</strong> with zero third-party cloud storage. Built in <strong>Rust</strong> on <strong>libp2p (QUIC + TCP/Noise)</strong>, <strong>FastCDC</strong> content-defined chunking, and <strong>BLAKE3</strong> verification — featuring zero-server <strong>LAN mDNS</strong> discovery and one-line <strong><code>IP:PORT</code> WAN NAT traversal</strong> via <code>p2psync-server</code>.
         </p>
         <div class="doc-badges">
-          <span class="pill">v0.3.0 Release</span>
-          <span class="pill">Windows · Linux · macOS</span>
+          <span class="pill">v0.4.0 Release</span>
+          <span class="pill">Windows · Linux · macOS · Android</span>
           <span class="pill">WAN: sync.hotrogiaiphapso.info</span>
           <span class="pill">Rust + libp2p QUIC</span>
           <span class="pill">FastCDC + BLAKE3</span>
@@ -115,7 +115,7 @@
         </div>
         <div class="doc-hero-actions">
           <a class="btn btn-primary" href="#download">Download &amp; Quick Start ↓</a>
-          <a class="btn" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">Latest Release (v0.3.0) ↗</a>
+          <a class="btn" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">Latest Release (v0.4.0) ↗</a>
           <a class="btn" href="https://github.com/sinhsac/p2psync" target="_blank" rel="noopener">GitHub Repository ↗</a>
           <a class="btn" href="./">🇻🇳 Bản Tiếng Việt →</a>
         </div>
@@ -140,7 +140,7 @@
             <tr>
               <th>Platform</th>
               <th>Architecture</th>
-              <th>Direct Download (v0.3.0)</th>
+              <th>Direct Download (v0.4.0)</th>
               <th>Included Binaries</th>
             </tr>
           </thead>
@@ -180,6 +180,12 @@
               <td>AArch64 / Raspberry Pi 4–5</td>
               <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-arm64.tar.gz"><code>p2psync-linux-arm64.tar.gz</code></a></td>
               <td><code>p2psync</code>, <code>p2psync-server</code></td>
+            </tr>
+            <tr>
+              <td><strong>Android 8.0+</strong></td>
+              <td>ARM64 / ARMv7 / x86_64</td>
+              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-android.apk"><code>p2psync-android.apk</code></a></td>
+              <td>Android App (ForegroundService + Boot Auto-Start)</td>
             </tr>
           </tbody>
         </table>
