@@ -4,6 +4,7 @@ members = [
     "crates/p2psync-core",
     "crates/p2psync-cli",
     "crates/p2psync-server",
+    "crates/p2psync-android",
 ]
 
 [workspace.package]

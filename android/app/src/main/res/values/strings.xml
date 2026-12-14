@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">P2PSync</string>
+    <string name="notif_channel_name">P2PSync Background Sync</string>
+    <string name="notif_channel_desc">Shows live P2P folder synchronization status</string>
+</resources>

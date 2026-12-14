@@ -56,10 +56,11 @@ p2psync/
     │       ├── conflict/      # VectorClock comparison & resolution policy
     │       ├── network/       # libp2p Swarm (SyncCodec + CoordCodec + dynamic Relay circuit listener)
     │       └── sync/          # SyncClient: inbound RPC + bidirectional sync + WAN coordinator auto-discovery/relay sync
-    ├── p2psync-cli/           # Client binary `p2psync`
-    │   └── src/main.rs        # status, config (show/set-server/clear-server/test-server), identity, folder, scan, files, peer, conflicts, sync, daemon, relay
-    └── p2psync-server/        # Standalone VPS binary `p2psync-server`
-        └── src/main.rs        # Single-command WAN coordinator & Circuit Relay v2 daemon (`p2psync-server --port 4001`)
+    ├── p2psync-cli/           # Client binary `p2psync` (incl. tray, daemon, autostart)
+    │   └── src/main.rs        # status, config, identity, folder, scan, files, peer, conflicts, sync, daemon, tray, autostart, relay
+    ├── p2psync-server/        # Standalone VPS binary `p2psync-server`
+    │   └── src/main.rs        # Single-command WAN coordinator & Circuit Relay v2 daemon (`p2psync-server --port 4001`)
+    └── p2psync-android/       # Android JNI cdylib (`libp2psync_android.so`) for `android/` Kotlin app
 ```
 
 ---

@@ -1,0 +1,112 @@
+# Build Android JNI shared libraries (p2psync-android) and package the Android APK.
+name: Android
+
+on:
+  push:
+    branches: [main, master, develop]
+    paths:
+      - "Cargo.toml"
+      - "crates/p2psync-core/**"
+      - "crates/p2psync-android/**"
+      - "android/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    branches: [main, master, develop]
+    paths:
+      - "Cargo.toml"
+      - "crates/p2psync-core/**"
+      - "crates/p2psync-android/**"
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: android-jni
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure Android SDK & NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+          if [[ -z "$NDK_DIR" || ! -d "$NDK_DIR" ]]; then
+            NDK_DIR=$(ls -d "$SDK/ndk/"* 2>/dev/null | sort -V | tail -n1 || true)
+          fi
+          if [[ -z "$NDK_DIR" || ! -d "$NDK_DIR" ]]; then
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
+            NDK_DIR="$SDK/ndk/27.2.12479018"
+          fi
+          echo "Using NDK: $NDK_DIR"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build Rust JNI libraries (arm64-v8a, armeabi-v7a, x86_64)
+        env:
+          P2PSYNC_DEFAULT_SERVER: ${{ vars.P2PSYNC_DEFAULT_SERVER }}
+        run: |
+          cargo ndk \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -t x86_64 \
+            -o android/app/src/main/jniLibs \
+            build --release -p p2psync-android
+
+      - name: Build Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i 's/\r$//' android/gradlew
+          chmod +x android/gradlew
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+          cd android
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Package APK
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/p2psync-android.apk
+          sha256sum dist/p2psync-android.apk > dist/p2psync-android.apk.sha256
+          ls -lh dist/
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2psync-android
+          path: |
+            dist/p2psync-android.apk
+            dist/p2psync-android.apk.sha256
+          if-no-files-found: error

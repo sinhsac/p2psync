@@ -63,6 +63,7 @@ Every archive in [**GitHub Releases**](https://github.com/sinhsac/p2psync/releas
 |------------------|--------------|------------------|-------------------|
 | **Linux** | x86_64 (AMD64) | `p2psync-linux-x64.tar.gz` | `p2psync`, `p2psync-server` |
 | **Linux** | ARM64 (AArch64) | `p2psync-linux-arm64.tar.gz` | `p2psync`, `p2psync-server` |
+| **Android** | ARM64 / ARMv7 / x86_64 | `p2psync-android.apk` | Android App (`ForegroundService` + Boot Auto-Start) |
 | **Windows** | x86_64 | `p2psync-windows-x64.zip` | `p2psync.exe`, `p2psync-server.exe` |
 | **Windows** | ARM64 | `p2psync-windows-arm64.zip` | `p2psync.exe`, `p2psync-server.exe` |
 | **macOS** | Apple Silicon (M1–M4) | `p2psync-macos-arm64.tar.gz` | `p2psync`, `p2psync-server` |

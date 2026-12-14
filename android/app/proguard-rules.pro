@@ -1,0 +1,1 @@
+-keep class com.sinhsac.p2psync.native.P2pSyncNative { *; }
