@@ -55,12 +55,8 @@ impl TrayWidgets {
             None,
         );
         let sync_now_item = MenuItem::with_id(MenuId::new(ID_SYNC_NOW), "Sync Now", true, None);
-        let pause_item = MenuItem::with_id(
-            MenuId::new(ID_PAUSE),
-            pause_label(snap.paused),
-            true,
-            None,
-        );
+        let pause_item =
+            MenuItem::with_id(MenuId::new(ID_PAUSE), pause_label(snap.paused), true, None);
         let autostart_item = CheckMenuItem::with_id(
             MenuId::new(ID_AUTOSTART),
             "Start on Login",
@@ -140,7 +136,11 @@ impl TrayWidgets {
                 let paused = controller.toggle_paused();
                 info!(
                     "Tray action: {}",
-                    if paused { "Paused sync" } else { "Resumed sync" }
+                    if paused {
+                        "Paused sync"
+                    } else {
+                        "Resumed sync"
+                    }
                 );
                 self.refresh(controller);
             }
@@ -252,10 +252,10 @@ fn generate_icon(phase: &SyncPhase) -> Result<Icon> {
     let mut rgba = vec![0u8; (SIZE * SIZE * 4) as usize];
 
     let accent: [u8; 3] = match phase {
-        SyncPhase::Idle => [14, 165, 233],     // sky-500
-        SyncPhase::Syncing => [16, 185, 129],  // emerald-500
-        SyncPhase::Paused => [245, 158, 11],   // amber-500
-        SyncPhase::Error(_) => [239, 68, 68],  // red-500
+        SyncPhase::Idle => [14, 165, 233],    // sky-500
+        SyncPhase::Syncing => [16, 185, 129], // emerald-500
+        SyncPhase::Paused => [245, 158, 11],  // amber-500
+        SyncPhase::Error(_) => [239, 68, 68], // red-500
         SyncPhase::Starting | SyncPhase::Stopped => [148, 163, 184], // slate-400
     };
     let bg: [u8; 3] = [15, 23, 42]; // slate-900
@@ -459,9 +459,7 @@ fn run_platform_tray(cfg: DaemonConfig, autostart_opts: AutostartOptions) -> Res
             drop(widgets);
         }
         Err(err) => {
-            warn!(
-                "System tray unavailable ({err}); continuing in headless background daemon mode"
-            );
+            warn!("System tray unavailable ({err}); continuing in headless background daemon mode");
             while let Some(ev) = rx.blocking_recv() {
                 if matches!(ev, TrayUserEvent::DaemonExited) {
                     break;

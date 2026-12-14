@@ -420,7 +420,6 @@ fn main() -> Result<()> {
 }
 
 async fn async_main(cli: Cli, data_dir: PathBuf) -> Result<()> {
-
     let mut client_cfg = ClientConfig::load(&data_dir).unwrap_or_default();
     let client =
         SyncClient::new(&data_dir, &cli.device_name).context("Failed to initialize SyncClient")?;

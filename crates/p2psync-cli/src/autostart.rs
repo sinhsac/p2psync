@@ -6,13 +6,13 @@
 //! - Windows: Current-user Registry Run key (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`)
 
 use anyhow::{Context, Result};
-use auto_launch::{AutoLaunch, AutoLaunchBuilder};
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 use auto_launch::LinuxLaunchMode;
 #[cfg(target_os = "macos")]
 use auto_launch::MacOSLaunchMode;
 #[cfg(target_os = "windows")]
 use auto_launch::WindowsEnableMode;
+use auto_launch::{AutoLaunch, AutoLaunchBuilder};
 use std::path::{Path, PathBuf};
 
 pub const APP_NAME: &str = "P2PSync";
@@ -182,12 +182,8 @@ fn build_auto_launch(app_path: &str, args: &[String], systemd: bool) -> Result<A
 /// Enable OS auto-start using the provided options.
 pub fn enable(opts: &AutostartOptions) -> Result<AutostartStatus> {
     let abs_data_dir = resolve_abs_data_dir(&opts.data_dir)?;
-    std::fs::create_dir_all(&abs_data_dir).with_context(|| {
-        format!(
-            "Failed to create data directory {}",
-            abs_data_dir.display()
-        )
-    })?;
+    std::fs::create_dir_all(&abs_data_dir)
+        .with_context(|| format!("Failed to create data directory {}", abs_data_dir.display()))?;
     let app_path = current_exe_str()?;
     let args = build_launch_args(opts, &abs_data_dir);
     let auto = build_auto_launch(&app_path, &args, opts.systemd)?;
