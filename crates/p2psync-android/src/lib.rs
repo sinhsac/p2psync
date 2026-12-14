@@ -176,10 +176,7 @@ fn build_rt() -> Result<tokio::runtime::Runtime> {
         .context("Failed to initialize Tokio runtime")
 }
 
-async fn start_p2p_with_mdns_fallback(
-    client: &SyncClient,
-    enable_mdns: bool,
-) -> Result<P2pHandle> {
+async fn start_p2p_with_mdns_fallback(client: &SyncClient, enable_mdns: bool) -> Result<P2pHandle> {
     let listen: Vec<Multiaddr> = vec![
         "/ip4/0.0.0.0/tcp/0".parse()?,
         "/ip4/0.0.0.0/udp/0/quic-v1".parse()?,
