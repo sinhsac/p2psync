@@ -9,7 +9,7 @@ use crate::daemon::{self, DaemonConfig, DaemonController, DaemonSnapshot, SyncPh
 use anyhow::{Context, Result};
 use std::path::Path;
 use std::process::Command;
-use tracing::{error, info, warn};
+use tracing::{info, warn};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
@@ -372,7 +372,7 @@ fn run_platform_tray(cfg: DaemonConfig, autostart_opts: AutostartOptions) -> Res
                 match TrayWidgets::create(&controller, &autostart_opts) {
                     Ok(w) => widgets = Some(w),
                     Err(err) => {
-                        error!("Failed to initialize system tray: {err}");
+                        tracing::error!("Failed to initialize system tray: {err}");
                         init_error = Some(err);
                         controller.request_shutdown();
                         *control_flow = ControlFlow::Exit;

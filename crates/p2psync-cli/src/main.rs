@@ -341,8 +341,8 @@ fn main() -> Result<()> {
         )
         .init();
 
-    let cli = Cli::parse();
-    let data_dir = cli.data_dir.unwrap_or_else(default_data_dir);
+    let mut cli = Cli::parse();
+    let data_dir = cli.data_dir.take().unwrap_or_else(default_data_dir);
 
     match &cli.command {
         Commands::Daemon { run, tray: true } => {
