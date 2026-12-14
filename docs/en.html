@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>P2PSync — End-User &amp; Self-Hosting Guide for Decentralized P2P Folder Sync</title>
-  <meta name="description" content="Complete end-user and VPS self-hosting guide for P2PSync (v0.2.1): end-to-end encrypted peer-to-peer folder synchronization across Windows, Linux, and macOS in Rust with libp2p QUIC, FastCDC deduplication, BLAKE3 verification, LAN mDNS, and built-in WAN NAT traversal via sync.hotrogiaiphapso.info:4001." />
+  <meta name="description" content="Complete end-user and VPS self-hosting guide for P2PSync (v0.3.0): end-to-end encrypted peer-to-peer folder synchronization across Windows, Linux, and macOS in Rust with system tray, OS auto-start, libp2p QUIC, FastCDC deduplication, BLAKE3 verification, LAN mDNS, and built-in WAN NAT traversal via sync.hotrogiaiphapso.info:4001." />
   <meta name="author" content="Sac (sinhsac)" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#0F766E" />
@@ -40,7 +40,7 @@
         "name": "P2PSync",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Windows, Linux, macOS",
-        "softwareVersion": "0.2.1",
+        "softwareVersion": "0.3.0",
         "inLanguage": ["en", "vi"],
         "url": "https://sinhsac.github.io/p2psync/en.html",
         "codeRepository": "https://github.com/sinhsac/p2psync",
@@ -105,7 +105,7 @@
           Synchronize folders <strong>directly across Windows, Linux, and macOS</strong> with zero third-party cloud storage. Built in <strong>Rust</strong> on <strong>libp2p (QUIC + TCP/Noise)</strong>, <strong>FastCDC</strong> content-defined chunking, and <strong>BLAKE3</strong> verification — featuring zero-server <strong>LAN mDNS</strong> discovery and one-line <strong><code>IP:PORT</code> WAN NAT traversal</strong> via <code>p2psync-server</code>.
         </p>
         <div class="doc-badges">
-          <span class="pill">v0.2.1 Release</span>
+          <span class="pill">v0.3.0 Release</span>
           <span class="pill">Windows · Linux · macOS</span>
           <span class="pill">WAN: sync.hotrogiaiphapso.info</span>
           <span class="pill">Rust + libp2p QUIC</span>
@@ -115,7 +115,7 @@
         </div>
         <div class="doc-hero-actions">
           <a class="btn btn-primary" href="#download">Download &amp; Quick Start ↓</a>
-          <a class="btn" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">Latest Release (v0.2.1) ↗</a>
+          <a class="btn" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">Latest Release (v0.3.0) ↗</a>
           <a class="btn" href="https://github.com/sinhsac/p2psync" target="_blank" rel="noopener">GitHub Repository ↗</a>
           <a class="btn" href="./">🇻🇳 Bản Tiếng Việt →</a>
         </div>
@@ -140,7 +140,7 @@
             <tr>
               <th>Platform</th>
               <th>Architecture</th>
-              <th>Direct Download (v0.2.1)</th>
+              <th>Direct Download (v0.3.0)</th>
               <th>Included Binaries</th>
             </tr>
           </thead>
@@ -222,6 +222,16 @@ p2psync config set-server my-vps.example.com:4001</code></pre>
           <div class="callout-title">One-Shot Sync Without Daemon</div>
           <p>Prefer syncing on demand instead of running continuously? Simply run <code>p2psync sync --auto-trust</code> (no peer address needed once a WAN server is configured) to pull &amp; push all changes and exit immediately.</p>
         </div>
+
+        <h2 id="tray-autostart">System Tray &amp; Auto-Start With OS</h2>
+        <p>Run P2PSync in the background with a native system tray icon (status, <em>Sync Now</em>, <em>Pause/Resume</em>, <em>Start on Login</em> toggle, and <em>Open Data Folder</em>) and configure login startup on Windows, macOS, or Linux:</p>
+        <pre><code># Start background sync with system tray icon
+p2psync tray --auto-trust
+
+# Enable / inspect / disable automatic startup on OS login
+p2psync autostart enable --auto-trust
+p2psync autostart status
+p2psync autostart disable</code></pre>
 
         <h2 id="self-host-vps">Self-Hosting <code>p2psync-server</code> on Your Own VPS</h2>
         <p>
