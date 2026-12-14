@@ -144,7 +144,9 @@ Commands:
   conflicts list [--folder <id>]   List concurrent edit conflicts
   conflicts resolve <id>           Mark conflict resolved and merge causal Vector Clocks
   sync [peer-addr]                 Sync now (auto-discovers via WAN server when peer-addr omitted!)
-  daemon                           Run continuous P2P daemon (WAN server + Relay + LAN mDNS)
+  daemon [--tray]                  Run continuous P2P daemon (WAN server + Relay + LAN mDNS)
+  tray                             Run background sync with system tray icon (Win/macOS/Linux)
+  autostart <enable|disable|status> Configure OS login auto-start (Registry / LaunchAgent / XDG or systemd)
 ```
 
 ### Coordinator & Relay Server (`p2psync-server`)

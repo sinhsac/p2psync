@@ -78,7 +78,7 @@ jobs:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
           P2PSYNC_DEFAULT_SERVER: ${{ vars.P2PSYNC_DEFAULT_SERVER }}
         run: |
-          cargo build --release --locked -p p2psync-cli -p p2psync-server --target ${{ matrix.target }}
+          cargo build --release -p p2psync-cli -p p2psync-server --target ${{ matrix.target }}
 
       - name: Package artifact
         shell: bash

@@ -2,10 +2,16 @@
 //!
 //! Commands for identity, folder management, WAN coordinator server configuration,
 //! incremental scanning, peer trust, conflict resolution, zero-PeerId WAN/LAN sync,
-//! continuous sync daemon, and combined coordinator/relay node.
+//! continuous sync daemon, system tray icon, OS auto-start, and combined coordinator/relay node.
+
+mod autostart;
+mod daemon;
+mod tray;
 
 use anyhow::{anyhow, bail, Context, Result};
-use clap::{Parser, Subcommand};
+use autostart::AutostartOptions;
+use clap::{Args, Parser, Subcommand};
+use daemon::{DaemonConfig, DaemonController};
 use libp2p::Multiaddr;
 use p2psync_core::config::{
     normalize_host_port, resolve_server_endpoint, ClientConfig, DEFAULT_SERVER_PORT,
@@ -13,10 +19,10 @@ use p2psync_core::config::{
 use p2psync_core::coordinator::{spawn_coordinator_server, CoordResponse, CoordinatorServerConfig};
 use p2psync_core::fs::hasher::hash_to_hex;
 use p2psync_core::identity::default_data_dir;
-use p2psync_core::network::{ConnState, NetworkConfig};
+use p2psync_core::network::NetworkConfig;
 use p2psync_core::sync::{SyncClient, SyncReport};
 use p2psync_core::{ConflictStatus, FolderId};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tracing_subscriber::EnvFilter;
 
@@ -108,39 +114,24 @@ enum Commands {
 
     /// Run continuous P2P sync daemon (WAN server auto-discovery + Relay + LAN mDNS)
     Daemon {
-        /// Listen Multiaddrs (can be passed multiple times)
-        #[arg(
-            long = "listen",
-            default_values_t = vec![
-                "/ip4/0.0.0.0/tcp/0".to_string(),
-                "/ip4/0.0.0.0/udp/0/quic-v1".to_string()
-            ]
-        )]
-        listen: Vec<String>,
+        #[command(flatten)]
+        run: DaemonRunArgs,
 
-        /// WAN coordinator/relay server(s) (`IP:PORT` or `DOMAIN:PORT`), overrides saved config
-        #[arg(long = "server")]
-        servers: Vec<String>,
-
-        /// Disable connecting to any WAN coordinator server (LAN/direct mode only)
+        /// Show a system tray icon alongside the background sync daemon
         #[arg(long)]
-        no_server: bool,
+        tray: bool,
+    },
 
-        /// Optional direct peer addresses (`IP:PORT` or Multiaddr) to dial on startup
-        #[arg(long = "peer")]
-        peers: Vec<String>,
+    /// Run P2PSync in the system tray with continuous WAN/LAN background synchronization
+    Tray {
+        #[command(flatten)]
+        run: DaemonRunArgs,
+    },
 
-        /// Periodic scan, WAN discovery & sync interval in seconds
-        #[arg(long, default_value_t = 15)]
-        interval: u64,
-
-        /// Automatically trust newly discovered/connecting peers
-        #[arg(long)]
-        auto_trust: bool,
-
-        /// Disable mDNS local network discovery
-        #[arg(long)]
-        no_mdns: bool,
+    /// Configure automatic startup with the operating system
+    Autostart {
+        #[command(subcommand)]
+        action: AutostartCmd,
     },
 
     /// Run an embedded WAN coordinator & Circuit Relay v2 server (same as `p2psync-server`)
@@ -241,8 +232,109 @@ enum ConflictCmd {
     },
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+#[derive(Args, Clone, Debug)]
+struct DaemonRunArgs {
+    /// Listen Multiaddrs (defaults to ephemeral TCP + QUIC on 0.0.0.0)
+    #[arg(long = "listen")]
+    listen: Vec<String>,
+
+    /// WAN coordinator/relay server(s) (`IP:PORT` or `DOMAIN:PORT`), overrides saved config
+    #[arg(long = "server")]
+    servers: Vec<String>,
+
+    /// Disable connecting to any WAN coordinator server (LAN/direct mode only)
+    #[arg(long)]
+    no_server: bool,
+
+    /// Optional direct peer addresses (`IP:PORT` or Multiaddr) to dial on startup
+    #[arg(long = "peer")]
+    peers: Vec<String>,
+
+    /// Periodic scan, WAN discovery & sync interval in seconds
+    #[arg(long, default_value_t = 15)]
+    interval: u64,
+
+    /// Automatically trust newly discovered/connecting peers
+    #[arg(long)]
+    auto_trust: bool,
+
+    /// Disable mDNS local network discovery
+    #[arg(long)]
+    no_mdns: bool,
+}
+
+#[derive(Subcommand)]
+enum AutostartCmd {
+    /// Enable automatic startup on OS login
+    Enable {
+        /// Launch headless `daemon` instead of `tray` on login
+        #[arg(long)]
+        no_tray: bool,
+
+        /// On Linux, install a systemd user service instead of an XDG .desktop entry
+        #[arg(long)]
+        systemd: bool,
+
+        #[command(flatten)]
+        run: DaemonRunArgs,
+    },
+    /// Disable automatic startup on OS login
+    Disable {
+        /// On Linux, remove the systemd user service instead of an XDG .desktop entry
+        #[arg(long)]
+        systemd: bool,
+    },
+    /// Show whether automatic startup on OS login is currently enabled
+    Status {
+        /// On Linux, check the systemd user service instead of an XDG .desktop entry
+        #[arg(long)]
+        systemd: bool,
+    },
+}
+
+fn build_daemon_config(
+    data_dir: &Path,
+    device_name: &str,
+    run: &DaemonRunArgs,
+    print_banner: bool,
+) -> Result<DaemonConfig> {
+    Ok(DaemonConfig {
+        data_dir: data_dir.to_path_buf(),
+        device_name: device_name.to_string(),
+        listen_addrs: daemon::parse_multiaddrs(&run.listen)?,
+        servers: run.servers.clone(),
+        no_server: run.no_server,
+        peers: run.peers.clone(),
+        interval_secs: run.interval,
+        auto_trust: run.auto_trust,
+        no_mdns: run.no_mdns,
+        print_banner,
+    })
+}
+
+fn build_autostart_options(
+    data_dir: &Path,
+    device_name: &str,
+    tray: bool,
+    systemd: bool,
+    run: &DaemonRunArgs,
+) -> AutostartOptions {
+    AutostartOptions {
+        data_dir: data_dir.to_path_buf(),
+        device_name: device_name.to_string(),
+        tray,
+        systemd,
+        auto_trust: run.auto_trust,
+        servers: run.servers.clone(),
+        no_server: run.no_server,
+        peers: run.peers.clone(),
+        listen_addrs: run.listen.clone(),
+        interval_secs: run.interval,
+        no_mdns: run.no_mdns,
+    }
+}
+
+fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn")),
@@ -251,6 +343,83 @@ async fn main() -> Result<()> {
 
     let cli = Cli::parse();
     let data_dir = cli.data_dir.unwrap_or_else(default_data_dir);
+
+    match &cli.command {
+        Commands::Daemon { run, tray: true } => {
+            let cfg = build_daemon_config(&data_dir, &cli.device_name, run, false)?;
+            let autostart_opts =
+                build_autostart_options(&data_dir, &cli.device_name, true, false, run);
+            return tray::run_tray_app(cfg, autostart_opts);
+        }
+        Commands::Tray { run } => {
+            let cfg = build_daemon_config(&data_dir, &cli.device_name, run, false)?;
+            let autostart_opts =
+                build_autostart_options(&data_dir, &cli.device_name, true, false, run);
+            return tray::run_tray_app(cfg, autostart_opts);
+        }
+        Commands::Autostart { action } => {
+            match action {
+                AutostartCmd::Enable {
+                    no_tray,
+                    systemd,
+                    run,
+                } => {
+                    let opts = build_autostart_options(
+                        &data_dir,
+                        &cli.device_name,
+                        !*no_tray,
+                        *systemd,
+                        run,
+                    );
+                    let status = autostart::enable(&opts)?;
+                    println!("Auto-start enabled.");
+                    println!("  Backend   : {}", status.backend);
+                    println!("  Executable: {}", status.app_path);
+                    println!(
+                        "  Mode      : {}",
+                        if !*no_tray && !*systemd {
+                            "systray + background sync"
+                        } else {
+                            "headless daemon"
+                        }
+                    );
+                }
+                AutostartCmd::Disable { systemd } => {
+                    let status = autostart::disable(*systemd)?;
+                    println!(
+                        "Auto-start {}.",
+                        if status.enabled {
+                            "still enabled"
+                        } else {
+                            "disabled"
+                        }
+                    );
+                    println!("  Backend   : {}", status.backend);
+                }
+                AutostartCmd::Status { systemd } => {
+                    let status = autostart::status(*systemd)?;
+                    println!(
+                        "Auto-start: {}",
+                        if status.enabled {
+                            "enabled"
+                        } else {
+                            "disabled"
+                        }
+                    );
+                    println!("  Backend   : {}", status.backend);
+                    println!("  Executable: {}", status.app_path);
+                }
+            }
+            return Ok(());
+        }
+        _ => {}
+    }
+
+    let rt = tokio::runtime::Runtime::new().context("Failed to build Tokio runtime")?;
+    rt.block_on(async_main(cli, data_dir))
+}
+
+async fn async_main(cli: Cli, data_dir: PathBuf) -> Result<()> {
 
     let mut client_cfg = ClientConfig::load(&data_dir).unwrap_or_default();
     let client =
@@ -618,172 +787,16 @@ async fn main() -> Result<()> {
             p2p.shutdown().await;
         }
 
-        Commands::Daemon {
-            listen,
-            servers,
-            no_server,
-            peers,
-            interval,
-            auto_trust,
-            no_mdns,
-        } => {
-            let trust = auto_trust || client_cfg.auto_trust;
-            let client = client.with_auto_trust(trust);
-            let mut listen_addrs = Vec::with_capacity(listen.len());
-            for a in &listen {
-                listen_addrs.push(
-                    a.parse::<Multiaddr>()
-                        .with_context(|| format!("Invalid listen Multiaddr: {}", a))?,
-                );
-            }
+        Commands::Daemon { run, tray: false } => {
+            let cfg = build_daemon_config(&data_dir, &cli.device_name, &run, true)?;
+            let controller = DaemonController::new(&cfg.device_name);
+            daemon::run_daemon_loop(cfg, controller).await?;
+        }
 
-            let active_servers = if no_server {
-                Vec::new()
-            } else {
-                client_cfg.effective_servers(&servers)
-            };
-
-            let cfg = NetworkConfig {
-                enable_mdns: !no_mdns,
-                ..Default::default()
-            };
-            let p2p = client.start_p2p(cfg, listen_addrs).await?;
-            let bound = p2p.wait_for_listen_addrs(Duration::from_secs(3)).await;
-
-            println!("P2PSync Daemon Running");
-            println!("======================");
-            println!("Device ID     : {}", client.device_id());
-            println!("Device Name   : {}", client.device_name());
-            println!("libp2p Peer ID: {}", p2p.local_peer_id());
-            println!(
-                "WAN Server(s) : {}",
-                if active_servers.is_empty() {
-                    "none (LAN / direct only)".to_string()
-                } else {
-                    active_servers.join(", ")
-                }
-            );
-            println!(
-                "mDNS Discovery: {}",
-                if no_mdns { "disabled" } else { "enabled" }
-            );
-            println!(
-                "Auto-Trust    : {}",
-                if trust { "enabled" } else { "disabled" }
-            );
-            println!("Listen Addresses:");
-            for addr in &bound {
-                println!("  {}/p2p/{}", addr, p2p.local_peer_id());
-            }
-            println!();
-
-            // Initial folder scan
-            if let Ok(folders) = client.list_folders() {
-                for f in folders.iter().filter(|f| f.enabled) {
-                    let _ = client.scan_folder(f.folder_id.as_str());
-                }
-            }
-
-            // Connect to WAN coordinator server(s) immediately on startup (non-blocking 6s cap for offline LANs)
-            let mut server_peer_ids = Vec::new();
-            for srv in &active_servers {
-                match tokio::time::timeout(
-                    Duration::from_secs(6),
-                    client.register_and_discover_wan(&p2p, srv, true),
-                )
-                .await
-                {
-                    Ok(Ok((srv_pid, found))) => {
-                        server_peer_ids.push(srv_pid);
-                        println!(
-                            "Registered with WAN server {} (Relay active, {} matching peer(s) online)",
-                            srv,
-                            found.len()
-                        );
-                    }
-                    Ok(Err(e)) => {
-                        eprintln!("Note: WAN server {} not reachable right now ({}); LAN mDNS remains active.", srv, e);
-                    }
-                    Err(_) => {
-                        eprintln!("Note: WAN server {} connection timed out; continuing in LAN mDNS mode (will retry).", srv);
-                    }
-                }
-            }
-
-            // Dial any explicit bootstrap peers
-            for peer_str in &peers {
-                match resolve_server_endpoint(peer_str).await {
-                    Ok(addr) => match p2p.dial(addr.clone()).await {
-                        Ok(pid) => println!("Connected to peer {} ({})", pid, addr),
-                        Err(e) => eprintln!("Warning: failed to dial {}: {}", addr, e),
-                    },
-                    Err(e) => eprintln!("Warning: invalid peer address '{}': {}", peer_str, e),
-                }
-            }
-
-            println!("Press Ctrl+C to stop.");
-            let mut ticker = tokio::time::interval(Duration::from_secs(interval.max(3)));
-
-            loop {
-                tokio::select! {
-                    _ = tokio::signal::ctrl_c() => {
-                        println!("\nShutting down P2PSync daemon...");
-                        p2p.shutdown().await;
-                        break;
-                    }
-                    _ = ticker.tick() => {
-                        if let Ok(folders) = client.list_folders() {
-                            for f in folders.iter().filter(|f| f.enabled) {
-                                let _ = client.scan_folder(f.folder_id.as_str());
-                            }
-                        }
-
-                        // 1. LAN mDNS / direct peers sync first (instant on local Wi-Fi/Ethernet)
-                        for peer_info in p2p.list_peers() {
-                            let Ok(pid) = peer_info.peer_id.parse() else {
-                                continue;
-                            };
-                            if server_peer_ids.contains(&pid) {
-                                continue;
-                            }
-                            if peer_info.state != ConnState::Connected {
-                                if let Some(first_addr) = peer_info.addresses.first() {
-                                    if let Ok(mut ma) = first_addr.parse::<Multiaddr>() {
-                                        if !ma.to_string().contains("/p2p/") {
-                                            if let Ok(full) = format!("{}/p2p/{}", ma, pid).parse() {
-                                                ma = full;
-                                            }
-                                        }
-                                        let _ = p2p.dial(ma).await;
-                                    }
-                                }
-                            }
-                            if let Ok(rep) = client.sync_with_peer(&p2p, pid, None).await {
-                                log_daemon_sync_if_active(&rep);
-                            }
-                        }
-
-                        // 2. WAN discovery & relayed/direct sync via configured p2psync-server(s)
-                        for srv in &active_servers {
-                            if let Ok(Ok((srv_pid, _))) = tokio::time::timeout(
-                                Duration::from_secs(8),
-                                client.register_and_discover_wan(&p2p, srv, true),
-                            )
-                            .await
-                            {
-                                if !server_peer_ids.contains(&srv_pid) {
-                                    server_peer_ids.push(srv_pid);
-                                }
-                                if let Ok(reports) = client.sync_via_coordinator(&p2p, srv, None).await {
-                                    for rep in reports {
-                                        log_daemon_sync_if_active(&rep);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        Commands::Daemon { tray: true, .. }
+        | Commands::Tray { .. }
+        | Commands::Autostart { .. } => {
+            unreachable!("handled before Tokio runtime initialization")
         }
 
         Commands::Relay {
@@ -856,21 +869,4 @@ fn print_sync_report(report: &SyncReport) {
     println!("Files Pushed      : {}", report.files_pushed);
     println!("Deletions Applied : {}", report.tombstones_applied);
     println!("Conflicts Created : {}", report.conflicts_created);
-}
-
-fn log_daemon_sync_if_active(rep: &SyncReport) {
-    if rep.files_pulled > 0
-        || rep.files_pushed > 0
-        || rep.tombstones_applied > 0
-        || rep.conflicts_created > 0
-    {
-        println!(
-            "[sync {}] pulled={} pushed={} deleted={} conflicts={}",
-            rep.remote_device_name,
-            rep.files_pulled,
-            rep.files_pushed,
-            rep.tombstones_applied,
-            rep.conflicts_created
-        );
-    }
 }
