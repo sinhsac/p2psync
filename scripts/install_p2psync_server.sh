@@ -86,10 +86,10 @@ esac
 ARCH="$(uname -m)"
 case "${ARCH}" in
   x86_64|amd64)
-    ARTIFACT="p2psync-linux-x64"
+    PLATFORM_SUFFIX="linux-x64.tar.gz"
     ;;
   aarch64|arm64)
-    ARTIFACT="p2psync-linux-arm64"
+    PLATFORM_SUFFIX="linux-arm64.tar.gz"
     ;;
   *)
     echo "[!] Kiến trúc CPU không hỗ trợ: ${ARCH}"
@@ -118,16 +118,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-BASE_URL="https://github.com/${REPO}/releases/latest/download"
-echo "[1/6] Đang tải ${ARTIFACT}.tar.gz và file kiểm toàn vẹn SHA-256..."
-curl -fsSL "${BASE_URL}/${ARTIFACT}.tar.gz" -o "${TMP_DIR}/${ARTIFACT}.tar.gz"
-curl -fsSL "${BASE_URL}/${ARTIFACT}.sha256" -o "${TMP_DIR}/${ARTIFACT}.sha256"
+echo "[1/6] Đang tra cứu bản phát hành mới nhất từ GitHub Releases (${REPO})..."
+RELEASE_JSON="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest")"
+ARCHIVE_URL="$(printf '%s\n' "${RELEASE_JSON}" | grep -oE "https://github\.com/${REPO}/releases/download/[^\"]+${PLATFORM_SUFFIX}" | head -n1 || true)"
+if [[ -z "${ARCHIVE_URL}" ]]; then
+  echo "[!] Không tìm thấy gói ${PLATFORM_SUFFIX} trong bản Release mới nhất."
+  exit 1
+fi
+ARCHIVE_FILE="$(basename "${ARCHIVE_URL}")"
+SUMS_URL="$(dirname "${ARCHIVE_URL}")/SHA256SUMS.txt"
+
+echo "      Đang tải ${ARCHIVE_FILE} và SHA256SUMS.txt..."
+curl -fsSL "${ARCHIVE_URL}" -o "${TMP_DIR}/${ARCHIVE_FILE}"
+curl -fsSL "${SUMS_URL}" -o "${TMP_DIR}/SHA256SUMS.txt"
 
 echo "[2/6] Đang kiểm chứng mã băm SHA-256 chống giả mạo gói tải..."
 (
   cd "${TMP_DIR}"
-  sha256sum -c "${ARTIFACT}.sha256"
-  tar -xzf "${ARTIFACT}.tar.gz"
+  grep " ${ARCHIVE_FILE}\$" SHA256SUMS.txt | sha256sum -c -
+  tar -xzf "${ARCHIVE_FILE}"
 )
 
 # 4. Tạo user hệ thống không quyền đăng nhập để cô lập hoàn toàn khỏi /var/www

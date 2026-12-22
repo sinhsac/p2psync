@@ -57,17 +57,17 @@ For deep architectural internals, database schema, security invariants, and deve
 
 ### Pre-built Release Binaries (`p2psync` + `p2psync-server`)
 
-Every archive in [**GitHub Releases**](https://github.com/sinhsac/p2psync/releases) includes **both** `p2psync` (client CLI/daemon) and `p2psync-server` (lightweight VPS coordinator/relay) with zero runtime dependencies:
+Every archive in [**GitHub Releases**](https://github.com/sinhsac/p2psync/releases) is tagged with **`<version>-<short_commit_sha>`** (plus a scannable **QR Code** in the Release Notes for instant Android APK download) and bundles **both** `p2psync` (client CLI/daemon) and `p2psync-server` (lightweight VPS coordinator/relay) with zero runtime dependencies:
 
-| Operating System | Architecture | Release Artifact | Included Binaries |
-|------------------|--------------|------------------|-------------------|
-| **Linux** | x86_64 (AMD64) | `p2psync-linux-x64.tar.gz` | `p2psync`, `p2psync-server` |
-| **Linux** | ARM64 (AArch64) | `p2psync-linux-arm64.tar.gz` | `p2psync`, `p2psync-server` |
-| **Android** | ARM64 / ARMv7 / x86_64 | `p2psync-android.apk` | Android App (`ForegroundService` + Boot Auto-Start) |
-| **Windows** | x86_64 | `p2psync-windows-x64.zip` | `p2psync.exe`, `p2psync-server.exe` |
-| **Windows** | ARM64 | `p2psync-windows-arm64.zip` | `p2psync.exe`, `p2psync-server.exe` |
-| **macOS** | Apple Silicon (M1–M4) | `p2psync-macos-arm64.tar.gz` | `p2psync`, `p2psync-server` |
-| **macOS** | Intel (x86_64) | `p2psync-macos-intel.tar.gz` | `p2psync`, `p2psync-server` |
+| Operating System | Architecture | Release Artifact (`<ID>` = `vX.Y.Z-<sha>`) | Included Binaries |
+|------------------|--------------|--------------------------------------------|-------------------|
+| **Android** | ARM64 / ARMv7 / x86_64 | `p2psync-<ID>-android.apk` (+ QR Code) | Android App (Visual Folder Picker + `ForegroundService` + Boot Auto-Start) |
+| **Linux** | x86_64 (AMD64) | `p2psync-<ID>-linux-x64.tar.gz` | `p2psync`, `p2psync-server` |
+| **Linux** | ARM64 (AArch64) | `p2psync-<ID>-linux-arm64.tar.gz` | `p2psync`, `p2psync-server` |
+| **Windows** | x86_64 | `p2psync-<ID>-windows-x64.zip` | `p2psync.exe`, `p2psync-server.exe` |
+| **Windows** | ARM64 | `p2psync-<ID>-windows-arm64.zip` | `p2psync.exe`, `p2psync-server.exe` |
+| **macOS** | Apple Silicon (M1–M4) | `p2psync-<ID>-macos-arm64.tar.gz` | `p2psync`, `p2psync-server` |
+| **macOS** | Intel (x86_64) | `p2psync-<ID>-macos-intel.tar.gz` | `p2psync`, `p2psync-server` |
 
 ### Build from Source
 

@@ -463,7 +463,7 @@ fn handle_coord_request(
             }
             CoordResponse::ServerStatus {
                 server_peer_id: server_peer_id.to_string(),
-                version: env!("CARGO_PKG_VERSION").to_string(),
+                version: crate::VERSION_WITH_COMMIT.to_string(),
                 online_peers: registry.len(),
                 active_groups: groups.len(),
                 uptime_secs: started_at.elapsed().as_secs(),

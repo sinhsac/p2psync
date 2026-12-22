@@ -32,7 +32,7 @@ use tracing_subscriber::EnvFilter;
     about = "Decentralized, eventually consistent, encrypted P2P folder synchronization",
     long_about = None
 )]
-#[command(version)]
+#[command(version = p2psync_core::VERSION_WITH_COMMIT)]
 struct Cli {
     /// Data directory for identity, config, chunk cache, and local SQLite database
     #[arg(long, global = true, env = "P2PSYNC_DATA_DIR")]
@@ -442,6 +442,7 @@ async fn async_main(cli: Cli, data_dir: PathBuf) -> Result<()> {
 
             println!("P2PSync Status");
             println!("==============");
+            println!("Version       : {}", p2psync_core::VERSION_WITH_COMMIT);
             println!("Device ID     : {}", status.device_id);
             println!("Device Name   : {}", status.device_name);
             println!("libp2p Peer ID: {}", peer_id);

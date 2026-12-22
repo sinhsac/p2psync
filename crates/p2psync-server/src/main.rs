@@ -20,7 +20,7 @@ use tracing_subscriber::EnvFilter;
     about = "Lightweight WAN peer discovery coordinator & Circuit Relay v2 server for P2PSync",
     long_about = None
 )]
-#[command(version)]
+#[command(version = p2psync_core::VERSION_WITH_COMMIT)]
 struct ServerCli {
     /// Bind IP address
     #[arg(long, default_value = "0.0.0.0", env = "P2PSYNC_SERVER_BIND")]

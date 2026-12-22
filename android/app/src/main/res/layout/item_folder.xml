@@ -52,6 +52,13 @@
                 android:text="Copy ID" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnShareFolderId"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Share" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnScanFolder"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"

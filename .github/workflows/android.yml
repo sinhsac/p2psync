@@ -1,4 +1,5 @@
-# Build Android JNI shared libraries (p2psync-android) and package the Android APK.
+# Build Android JNI shared libraries (p2psync-android) and package the Android APK
+# with version + short commit ID baked into both the app versionName and artifact filename.
 name: Android
 
 on:
@@ -31,6 +32,20 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Resolve version & short commit ID
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          PKG_VER=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          BUILD_ID="v${PKG_VER}-${SHORT_SHA}"
+          echo "pkg_ver=${PKG_VER}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "build_id=${BUILD_ID}" >> "$GITHUB_OUTPUT"
+          echo "P2PSYNC_GIT_SHA=${SHORT_SHA}" >> "$GITHUB_ENV"
+          echo "Building P2PSync Android ${BUILD_ID}"
 
       - name: Install Rust toolchain & Android targets
         uses: dtolnay/rust-toolchain@stable
@@ -94,19 +109,22 @@ jobs:
           cd android
           ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Package APK
+      - name: Package APK with version & commit ID
         shell: bash
         run: |
+          set -euo pipefail
+          BUILD_ID="${{ steps.meta.outputs.build_id }}"
+          APK_NAME="p2psync-${BUILD_ID}-android.apk"
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/p2psync-android.apk
-          sha256sum dist/p2psync-android.apk > dist/p2psync-android.apk.sha256
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/${APK_NAME}"
+          (cd dist && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
           ls -lh dist/
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: p2psync-android
+          name: p2psync-${{ steps.meta.outputs.build_id }}-android
           path: |
-            dist/p2psync-android.apk
-            dist/p2psync-android.apk.sha256
+            dist/*.apk
+            dist/*.sha256
           if-no-files-found: error

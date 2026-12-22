@@ -1,5 +1,6 @@
-# Build multi-platform client (`p2psync`) + server (`p2psync-server`) binaries and attach to GitHub Release.
-# Trigger: push a version tag, e.g. v0.2.0 (or trigger manually via workflow_dispatch)
+# Build multi-platform client (`p2psync`) + server (`p2psync-server`) binaries + Android APK,
+# tag filenames with `<version>-<short_commit_sha>`, generate an Android APK QR code,
+# and publish rich GitHub Release notes.
 name: Release
 
 on:
@@ -9,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.2.0)"
+        description: "Release tag (e.g. v0.4.1)"
         required: false
-        default: "v0.2.0"
+        default: "v0.4.1"
 
 permissions:
   contents: write
@@ -29,29 +30,52 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            artifact: p2psync-linux-x64
+            platform: linux-x64
           - os: ubuntu-latest
             target: aarch64-unknown-linux-gnu
-            artifact: p2psync-linux-arm64
+            platform: linux-arm64
             linux_arm64_cross: true
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            artifact: p2psync-windows-x64
+            platform: windows-x64
             exe: .exe
           - os: windows-latest
             target: aarch64-pc-windows-msvc
-            artifact: p2psync-windows-arm64
+            platform: windows-arm64
             exe: .exe
           - os: macos-latest
             target: x86_64-apple-darwin
-            artifact: p2psync-macos-intel
+            platform: macos-intel
           - os: macos-latest
             target: aarch64-apple-darwin
-            artifact: p2psync-macos-arm64
+            platform: macos-arm64
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Resolve release version & commit ID
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${{ inputs.tag || 'v0.4.1' }}"
+          fi
+          if [[ "${TAG}" != v* ]]; then
+            TAG="v${TAG}"
+          fi
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          FULL_SHA=$(git rev-parse HEAD)
+          BUILD_ID="${TAG}-${SHORT_SHA}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "full_sha=${FULL_SHA}" >> "$GITHUB_OUTPUT"
+          echo "build_id=${BUILD_ID}" >> "$GITHUB_OUTPUT"
+          echo "P2PSYNC_GIT_SHA=${SHORT_SHA}" >> "$GITHUB_ENV"
+          echo "Building desktop/server target ${{ matrix.platform }} for ${BUILD_ID}"
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -80,41 +104,50 @@ jobs:
         run: |
           cargo build --release -p p2psync-cli -p p2psync-server --target ${{ matrix.target }}
 
-      - name: Package artifact
+      - name: Package versioned artifact
         shell: bash
         run: |
           set -euo pipefail
           EXT="${{ matrix.exe }}"
+          BUILD_ID="${{ steps.meta.outputs.build_id }}"
           CLIENT_BIN="target/${{ matrix.target }}/release/p2psync${EXT}"
           SERVER_BIN="target/${{ matrix.target }}/release/p2psync-server${EXT}"
-          OUT="${{ matrix.artifact }}"
+          OUT="p2psync-${BUILD_ID}-${{ matrix.platform }}"
           rm -rf dist
           mkdir -p dist
           cp README.md LICENSE-MIT LICENSE-APACHE dist/
+          cat > dist/BUILD_INFO.txt <<EOF
+          P2PSync Release Package
+          Version   : ${{ steps.meta.outputs.tag }}
+          Commit ID : ${{ steps.meta.outputs.short_sha }} (${{ steps.meta.outputs.full_sha }})
+          Build ID  : ${BUILD_ID}
+          Platform  : ${{ matrix.platform }} (${{ matrix.target }})
+          EOF
+
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             cp "$CLIENT_BIN" "dist/p2psync.exe"
             cp "$SERVER_BIN" "dist/p2psync-server.exe"
-            (cd dist && 7z a "../${OUT}.zip" "p2psync.exe" "p2psync-server.exe" README.md LICENSE-MIT LICENSE-APACHE)
+            (cd dist && 7z a "../${OUT}.zip" "p2psync.exe" "p2psync-server.exe" BUILD_INFO.txt README.md LICENSE-MIT LICENSE-APACHE)
             ARCHIVE="${OUT}.zip"
           else
             cp "$CLIENT_BIN" "dist/p2psync"
             cp "$SERVER_BIN" "dist/p2psync-server"
             chmod +x "dist/p2psync" "dist/p2psync-server"
-            tar -C dist -czf "${OUT}.tar.gz" "p2psync" "p2psync-server" README.md LICENSE-MIT LICENSE-APACHE
+            tar -C dist -czf "${OUT}.tar.gz" "p2psync" "p2psync-server" BUILD_INFO.txt README.md LICENSE-MIT LICENSE-APACHE
             ARCHIVE="${OUT}.tar.gz"
           fi
 
           if command -v sha256sum >/dev/null 2>&1; then
-            sha256sum "${ARCHIVE}" > "${OUT}.sha256"
+            sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256"
           elif command -v shasum >/dev/null 2>&1; then
-            shasum -a 256 "${ARCHIVE}" > "${OUT}.sha256"
+            shasum -a 256 "${ARCHIVE}" > "${ARCHIVE}.sha256"
           fi
-          ls -la "${ARCHIVE}" "${OUT}.sha256"
+          ls -la "${ARCHIVE}" "${ARCHIVE}.sha256"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: p2psync-${{ steps.meta.outputs.build_id }}-${{ matrix.platform }}
           path: |
             *.tar.gz
             *.zip
@@ -128,6 +161,27 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Resolve release version & commit ID
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${{ inputs.tag || 'v0.4.1' }}"
+          fi
+          if [[ "${TAG}" != v* ]]; then
+            TAG="v${TAG}"
+          fi
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          BUILD_ID="${TAG}-${SHORT_SHA}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "build_id=${BUILD_ID}" >> "$GITHUB_OUTPUT"
+          echo "P2PSYNC_GIT_SHA=${SHORT_SHA}" >> "$GITHUB_ENV"
+          echo "Building Android APK for ${BUILD_ID}"
 
       - name: Install Rust toolchain & Android targets
         uses: dtolnay/rust-toolchain@stable
@@ -179,50 +233,174 @@ jobs:
             -o android/app/src/main/jniLibs \
             build --release -p p2psync-android
 
-      - name: Build & Package Android APK
+      - name: Build & Package Versioned Android APK
         shell: bash
         run: |
           set -euo pipefail
+          BUILD_ID="${{ steps.meta.outputs.build_id }}"
+          APK_FILE="p2psync-${BUILD_ID}-android.apk"
           sed -i 's/\r$//' android/gradlew
           chmod +x android/gradlew
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
           (cd android && ./gradlew :app:assembleDebug --no-daemon --stacktrace)
-          cp android/app/build/outputs/apk/debug/app-debug.apk p2psync-android.apk
-          sha256sum p2psync-android.apk > p2psync-android.sha256
+          cp android/app/build/outputs/apk/debug/app-debug.apk "${APK_FILE}"
+          sha256sum "${APK_FILE}" > "${APK_FILE}.sha256"
+          ls -lh "${APK_FILE}" "${APK_FILE}.sha256"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: p2psync-android
+          name: p2psync-${{ steps.meta.outputs.build_id }}-android
           path: |
-            p2psync-android.apk
-            p2psync-android.sha256
+            *.apk
+            *.sha256
           if-no-files-found: error
 
   release:
     name: Create GitHub Release
     needs: [build, build-android]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve release version & commit ID
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${{ inputs.tag || 'v0.4.1' }}"
+          fi
+          if [[ "${TAG}" != v* ]]; then
+            TAG="v${TAG}"
+          fi
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          FULL_SHA=$(git rev-parse HEAD)
+          BUILD_ID="${TAG}-${SHORT_SHA}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "full_sha=${FULL_SHA}" >> "$GITHUB_OUTPUT"
+          echo "build_id=${BUILD_ID}" >> "$GITHUB_OUTPUT"
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
 
-      - name: Flatten archives and generate SHA256SUMS.txt
+      - name: Flatten archives, generate SHA256SUMS.txt & Android APK QR Code
+        shell: bash
         run: |
           set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y qrencode
+
+          TAG="${{ steps.meta.outputs.tag }}"
+          BUILD_ID="${{ steps.meta.outputs.build_id }}"
           mkdir -p release-files
           find artifacts -type f \( -name "*.tar.gz" -o -name "*.zip" -o -name "*.apk" -o -name "*.sha256" \) -exec cp {} release-files/ \;
           (cd release-files && sha256sum *.tar.gz *.zip *.apk > SHA256SUMS.txt)
-          ls -la release-files/
+
+          APK_FILE="p2psync-${BUILD_ID}-android.apk"
+          APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK_FILE}"
+          QR_FILE="p2psync-${BUILD_ID}-android-apk-qr.png"
+          qrencode -o "release-files/${QR_FILE}" -s 9 -m 3 -l M "${APK_URL}"
+
+          ls -lh release-files/
           cat release-files/SHA256SUMS.txt
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release & Upload Assets
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: P2PSync ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.short_sha }})
           generate_release_notes: true
           files: release-files/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Embed QR Code & Versioned Download Table into Release Notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+          FULL_SHA: ${{ steps.meta.outputs.full_sha }}
+          BUILD_ID: ${{ steps.meta.outputs.build_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view "${TAG}" --repo "${REPO}" --json body -q .body > existing-notes.md || echo "" > existing-notes.md
+
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          repo = os.environ["REPO"]
+          tag = os.environ["TAG"]
+          short_sha = os.environ["SHORT_SHA"]
+          full_sha = os.environ["FULL_SHA"]
+          build_id = os.environ["BUILD_ID"]
+
+          base_dl = f"https://github.com/{repo}/releases/download/{tag}"
+          apk_file = f"p2psync-{build_id}-android.apk"
+          apk_url = f"{base_dl}/{apk_file}"
+          qr_file = f"p2psync-{build_id}-android-apk-qr.png"
+          qr_url = f"{base_dl}/{qr_file}"
+
+          header = f"""<!-- p2psync-release-header-start -->
+          > **Version:** `{tag}` · **Commit:** [`{short_sha}`](https://github.com/{repo}/commit/{full_sha}) · **Build ID:** `{build_id}`
+
+          ### 📱 Quét mã QR tải nhanh Android APK (Scan to Download)
+
+          <table>
+            <tr>
+              <td align="center" width="250">
+                <a href="{apk_url}">
+                  <img src="{qr_url}" width="220" height="220" alt="Scan QR to download {apk_file}" />
+                </a>
+                <br />
+                <sub>Quét camera điện thoại để tải thẳng APK</sub>
+              </td>
+              <td>
+                <strong>🤖 Android 8.0+ (ARM64 / ARMv7 / x86_64):</strong><br />
+                👉 <a href="{apk_url}"><code>{apk_file}</code></a><br /><br />
+                <strong>💻 Máy tính &amp; VPS (gồm <code>p2psync</code> + <code>p2psync-server</code>):</strong>
+                <ul>
+                  <li>🪟 <strong>Windows x64:</strong> <a href="{base_dl}/p2psync-{build_id}-windows-x64.zip"><code>p2psync-{build_id}-windows-x64.zip</code></a></li>
+                  <li>🪟 <strong>Windows ARM64:</strong> <a href="{base_dl}/p2psync-{build_id}-windows-arm64.zip"><code>p2psync-{build_id}-windows-arm64.zip</code></a></li>
+                  <li>🍎 <strong>macOS Apple Silicon (M1–M4):</strong> <a href="{base_dl}/p2psync-{build_id}-macos-arm64.tar.gz"><code>p2psync-{build_id}-macos-arm64.tar.gz</code></a></li>
+                  <li>🍎 <strong>macOS Intel:</strong> <a href="{base_dl}/p2psync-{build_id}-macos-intel.tar.gz"><code>p2psync-{build_id}-macos-intel.tar.gz</code></a></li>
+                  <li>🐧 <strong>Linux x64:</strong> <a href="{base_dl}/p2psync-{build_id}-linux-x64.tar.gz"><code>p2psync-{build_id}-linux-x64.tar.gz</code></a></li>
+                  <li>🐧 <strong>Linux ARM64:</strong> <a href="{base_dl}/p2psync-{build_id}-linux-arm64.tar.gz"><code>p2psync-{build_id}-linux-arm64.tar.gz</code></a></li>
+                  <li>🔐 <strong>SHA-256 Checksums:</strong> <a href="{base_dl}/SHA256SUMS.txt"><code>SHA256SUMS.txt</code></a></li>
+                </ul>
+              </td>
+            </tr>
+          </table>
+
+          ---
+          <!-- p2psync-release-header-end -->"""
+
+          # Dedent leading indentation inside python multiline block
+          header = "\n".join(line[10:] if line.startswith("          ") else line for line in header.splitlines())
+
+          existing = Path("existing-notes.md").read_text(encoding="utf-8")
+          existing = re.sub(
+              r"<!-- p2psync-release-header-start -->.*?<!-- p2psync-release-header-end -->\s*",
+              "",
+              existing,
+              flags=re.DOTALL,
+          ).strip()
+
+          combined = f"{header}\n\n{existing}\n" if existing else f"{header}\n"
+          Path("final-notes.md").write_text(combined, encoding="utf-8")
+          PY
+
+          gh release edit "${TAG}" \
+            --repo "${REPO}" \
+            --title "P2PSync ${TAG} (${SHORT_SHA})" \
+            --notes-file final-notes.md

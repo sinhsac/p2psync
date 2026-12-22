@@ -3,6 +3,24 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val baseVersion = "0.4.1"
+val gitShortSha: String = providers.environmentVariable("P2PSYNC_GIT_SHA").orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: providers.environmentVariable("GITHUB_SHA").orNull
+        ?.trim()
+        ?.takeIf { it.length >= 7 }
+        ?.take(7)
+    ?: runCatching {
+        providers.exec {
+            commandLine("git", "rev-parse", "--short=7", "HEAD")
+        }.standardOutput.asText.get().trim()
+    }.getOrDefault("")
+
+val fullVersionName = if (gitShortSha.isNotEmpty()) "$baseVersion-$gitShortSha" else baseVersion
+val ciRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()
+val computedVersionCode = if (ciRunNumber != null) 100 + ciRunNumber else 5
+
 android {
     namespace = "com.sinhsac.p2psync"
     compileSdk = 35
@@ -11,8 +29,8 @@ android {
         applicationId = "com.sinhsac.p2psync"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = computedVersionCode
+        versionName = fullVersionName
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

@@ -115,7 +115,7 @@
         </div>
         <div class="doc-hero-actions">
           <a class="btn btn-primary" href="#download">Download &amp; Quick Start ↓</a>
-          <a class="btn" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">Latest Release (v0.4.0) ↗</a>
+          <a class="btn" data-release-btn href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">Latest Release (v0.4.1) ↗</a>
           <a class="btn" href="https://github.com/sinhsac/p2psync" target="_blank" rel="noopener">GitHub Repository ↗</a>
           <a class="btn" href="./">🇻🇳 Bản Tiếng Việt →</a>
         </div>
@@ -132,15 +132,25 @@
 
         <h2 id="download">Step 1: Download Pre-Built Binaries</h2>
         <p>
-          Every release archive on <a href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> bundles two standalone executables with zero external dependencies (SQLite is statically bundled): <strong><code>p2psync</code></strong> (for your computers) and <strong><code>p2psync-server</code></strong> (optional lightweight WAN coordinator for a VPS).
+          Every release archive on <a href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> includes the <strong>version + short commit ID</strong> in its filename so builds are easy to distinguish, plus a scannable <strong>QR Code</strong> for one-scan Android APK installation.
         </p>
+
+        <div id="apk-qr-box" style="display:none; margin: 16px 0; padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(14,165,233,0.3); background: rgba(14,165,233,0.06); align-items: center; gap: 18px; flex-wrap: wrap;">
+          <a id="apk-qr-link" href="https://github.com/sinhsac/p2psync/releases/latest" target="_blank" rel="noopener">
+            <img id="apk-qr-img" alt="Scan QR to download Android APK" width="140" height="140" style="border-radius: 8px; background: #fff; padding: 4px;" />
+          </a>
+          <div>
+            <strong style="font-size: 1.05rem;">📱 Scan QR Code for Direct Android APK Download</strong>
+            <p style="margin: 6px 0 0; opacity: 0.85;">Point your phone camera at the QR code to download the latest APK directly: <a id="apk-qr-label" href="https://github.com/sinhsac/p2psync/releases/latest"><code>p2psync-android.apk</code></a></p>
+          </div>
+        </div>
 
         <table>
           <thead>
             <tr>
               <th>Platform</th>
               <th>Architecture</th>
-              <th>Direct Download (v0.4.0)</th>
+              <th>Direct Download (Latest Release)</th>
               <th>Included Binaries</th>
             </tr>
           </thead>
@@ -148,44 +158,44 @@
             <tr>
               <td><strong>Windows 10 / 11</strong></td>
               <td>x86_64 (Intel / AMD)</td>
-              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-windows-x64.zip"><code>p2psync-windows-x64.zip</code></a></td>
+              <td><a data-asset-suffix="windows-x64.zip" href="https://github.com/sinhsac/p2psync/releases/latest"><code>p2psync-windows-x64.zip</code></a></td>
               <td><code>p2psync.exe</code>, <code>p2psync-server.exe</code></td>
             </tr>
             <tr>
               <td><strong>Windows ARM</strong></td>
               <td>ARM64 (Snapdragon)</td>
-              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-windows-arm64.zip"><code>p2psync-windows-arm64.zip</code></a></td>
+              <td><a data-asset-suffix="windows-arm64.zip" href="https://github.com/sinhsac/p2psync/releases/latest"><code>p2psync-windows-arm64.zip</code></a></td>
               <td><code>p2psync.exe</code>, <code>p2psync-server.exe</code></td>
             </tr>
             <tr>
               <td><strong>macOS</strong></td>
               <td>Apple Silicon (M1–M4)</td>
-              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-macos-arm64.tar.gz"><code>p2psync-macos-arm64.tar.gz</code></a></td>
+              <td><a data-asset-suffix="macos-arm64.tar.gz" href="https://github.com/sinhsac/p2psync/releases/latest"><code>p2psync-macos-arm64.tar.gz</code></a></td>
               <td><code>p2psync</code>, <code>p2psync-server</code></td>
             </tr>
             <tr>
               <td><strong>macOS</strong></td>
               <td>Intel (x86_64)</td>
-              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-macos-intel.tar.gz"><code>p2psync-macos-intel.tar.gz</code></a></td>
+              <td><a data-asset-suffix="macos-intel.tar.gz" href="https://github.com/sinhsac/p2psync/releases/latest"><code>p2psync-macos-intel.tar.gz</code></a></td>
               <td><code>p2psync</code>, <code>p2psync-server</code></td>
             </tr>
             <tr>
               <td><strong>Linux</strong></td>
               <td>x86_64 (AMD64)</td>
-              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-x64.tar.gz"><code>p2psync-linux-x64.tar.gz</code></a></td>
+              <td><a data-asset-suffix="linux-x64.tar.gz" href="https://github.com/sinhsac/p2psync/releases/latest"><code>p2psync-linux-x64.tar.gz</code></a></td>
               <td><code>p2psync</code>, <code>p2psync-server</code></td>
             </tr>
             <tr>
               <td><strong>Linux ARM64</strong></td>
               <td>AArch64 / Raspberry Pi 4–5</td>
-              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-linux-arm64.tar.gz"><code>p2psync-linux-arm64.tar.gz</code></a></td>
+              <td><a data-asset-suffix="linux-arm64.tar.gz" href="https://github.com/sinhsac/p2psync/releases/latest"><code>p2psync-linux-arm64.tar.gz</code></a></td>
               <td><code>p2psync</code>, <code>p2psync-server</code></td>
             </tr>
             <tr>
               <td><strong>Android 8.0+</strong></td>
               <td>ARM64 / ARMv7 / x86_64</td>
-              <td><a href="https://github.com/sinhsac/p2psync/releases/latest/download/p2psync-android.apk"><code>p2psync-android.apk</code></a></td>
-              <td>Android App (ForegroundService + Boot Auto-Start)</td>
+              <td><a data-asset-suffix="android.apk" href="https://github.com/sinhsac/p2psync/releases/latest"><code>p2psync-android.apk</code></a></td>
+              <td>Android App (Visual Folder Picker + ForegroundService + Boot Auto-Start)</td>
             </tr>
           </tbody>
         </table>
@@ -309,5 +319,41 @@ sudo ufw allow 4001/udp
 
   <script src="https://sinhsac.github.io/data/projects.js"></script>
   <script src="https://sinhsac.github.io/assets/guide-shell.js"></script>
+  <script>
+    fetch("https://api.github.com/repos/sinhsac/p2psync/releases/latest")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rel) {
+        if (!rel || !Array.isArray(rel.assets)) return;
+        var btn = document.querySelector("[data-release-btn]");
+        if (btn && rel.tag_name) btn.textContent = "Latest Release (" + rel.tag_name + ") ↗";
+        document.querySelectorAll("[data-asset-suffix]").forEach(function (a) {
+          var suffix = a.getAttribute("data-asset-suffix");
+          var found = rel.assets.find(function (x) {
+            return x.name.endsWith(suffix) && !x.name.endsWith(".sha256");
+          });
+          if (found) {
+            a.href = found.browser_download_url;
+            var code = a.querySelector("code");
+            if (code) code.textContent = found.name;
+          }
+        });
+        var apk = rel.assets.find(function (x) { return x.name.endsWith("android.apk"); });
+        var qr = rel.assets.find(function (x) { return x.name.endsWith("android-apk-qr.png"); });
+        if (apk && qr) {
+          var box = document.getElementById("apk-qr-box");
+          var img = document.getElementById("apk-qr-img");
+          var link = document.getElementById("apk-qr-link");
+          var lbl = document.getElementById("apk-qr-label");
+          if (box && img && link && lbl) {
+            img.src = qr.browser_download_url;
+            link.href = apk.browser_download_url;
+            lbl.href = apk.browser_download_url;
+            lbl.innerHTML = "<code>" + apk.name + "</code>";
+            box.style.display = "flex";
+          }
+        }
+      })
+      .catch(function () {});
+  </script>
 </body>
 </html>
